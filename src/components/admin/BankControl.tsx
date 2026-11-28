@@ -80,6 +80,7 @@ export function BankControl(p: Props) {
           className="admin-form-stack"
           onSubmit={(e) => {
             e.preventDefault();
+            if (other === 'rejected' && !window.confirm('Mark as rejected and send the client this reason? It cannot be undone or unsent.')) return;
             run({ action: 'move', to: other, reason });
           }}
         >
@@ -91,7 +92,7 @@ export function BankControl(p: Props) {
             </select>
           </label>
           <label className="field">
-            <span>Reason</span>
+            <span>{other === 'rejected' ? 'Reason (the client will see this)' : 'Reason'}</span>
             <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} required />
           </label>
           <button type="submit" className="btn" disabled={busy || !other || !reason.trim()}>Save</button>

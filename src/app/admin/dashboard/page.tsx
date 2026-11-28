@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Banknote, Clock, FileCheck2, PenLine, RefreshCcw, UserRound, Hourglass } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
+import { RestrictedOrders } from '@/components/admin/RestrictedOrders';
 import { requireStaffPage } from '@/lib/staff/session';
 import { can, ROLE_LABEL } from '@/lib/staff/roles';
 import { attentionCounts, businessOverview, companyList } from '@/lib/staff/queries';
@@ -73,6 +74,8 @@ export default async function DashboardPage() {
       <section aria-label="Needs attention">
         <Cards cards={cards} />
       </section>
+
+      {can(staff.dbRole, 'orders.screen') && <RestrictedOrders />}
 
       {overview && (
         <>

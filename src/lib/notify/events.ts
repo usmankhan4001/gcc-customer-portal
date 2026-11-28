@@ -4,6 +4,7 @@
  * the exact item it is about.
  */
 
+import { RENEWAL_TYPE_LABEL, type RenewalType } from '@/lib/admin-ui/renewals';
 import { formatDate } from '@/lib/staff/ui';
 import { daysUntilDue, renewalMark } from './due';
 import { confirmationMessage } from '@/lib/orders/confirmation';
@@ -14,7 +15,7 @@ export interface ClientMessage {
   title: string;
   message: string;
   type: 'info' | 'success' | 'warning' | 'action_required';
-  category: 'kyc' | 'payment' | 'document' | 'stage' | 'renewal';
+  category: 'kyc' | 'payment' | 'document' | 'stage' | 'renewal' | 'system';
   link: string;
   channels: Channel[];
   /** Same key = same moment; inserting it twice is a no-op, so the client is told once. */
@@ -150,6 +151,40 @@ export function documentRejectedMessage(company: CompanyRef, docLabel: string, r
   };
 }
 
+/** Staff asked for a document. Keyed by the day, so a double click cannot ask twice. */
+export function documentRequestMessage(
+  company: CompanyRef,
+  doc: { key: string; label: string; note: string | null; dueDate: Date },
+  now: Date,
+): ClientMessage {
+  return {
+    title: 'We need a document',
+    message: `Please upload "${doc.label}" for ${company.name} by ${formatDate(doc.dueDate)}.${doc.note ? ` ${doc.note}` : ''}`,
+    type: 'action_required',
+    category: 'document',
+    link: dash(company.id, 'documents'),
+    channels: ['email', 'whatsapp', 'in_portal'],
+    dedupeKey: `doc-request:${company.id}:${doc.key}:${now.toISOString().slice(0, 10)}`,
+  };
+}
+
+/** A message a staff member wrote. The same words cannot go twice within five minutes. */
+export function staffMessage(
+  companyId: string,
+  m: { title: string; message: string; channels: Channel[]; fingerprint: string },
+  now: Date,
+): ClientMessage {
+  return {
+    title: m.title,
+    message: m.message,
+    type: 'info',
+    category: 'system',
+    link: dash(companyId),
+    channels: m.channels,
+    dedupeKey: `manual:${companyId}:${m.fingerprint}:${Math.floor(now.getTime() / 300_000)}`,
+  };
+}
+
 const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
 /**
@@ -158,7 +193,7 @@ const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
  * Null when nothing is scheduled yet (more than 90 days away).
  */
 export function renewalMessage(
-  renewal: { id: string; year: number; dueDate: Date },
+  renewal: { id: string; year: number; dueDate: Date; type?: RenewalType | null },
   company: CompanyRef,
   now: Date,
   manual = false,
@@ -175,7 +210,7 @@ export function renewalMessage(
         : [`Renewal due in ${plural(days)}`, `is due on ${on}, in ${plural(days)}`];
   return {
     title,
-    message: `The ${renewal.year} renewal for ${company.name} ${when}. Open the portal for details, or contact support.`,
+    message: `The ${renewal.year} ${renewal.type ? RENEWAL_TYPE_LABEL[renewal.type].toLowerCase() : 'renewal'} for ${company.name} ${when}. Open the portal for details, or contact support.`,
     type: days < 0 ? 'warning' : 'action_required',
     category: 'renewal',
     link: dash(company.id, 'renewals'),
@@ -225,7 +260,7 @@ export function clientInactiveMessage(company: CompanyRef, heldAt: Date): Client
 }
 
 /** Bank track updates (stage names from src/lib/staff/stages.ts BANK_STAGES). */
-export function bankMessage(to: string, company: CompanyRef, movedAt: Date): ClientMessage | null {
+export function bankMessage(to: string, company: CompanyRef, movedAt: Date, reason = ''): ClientMessage | null {
   const key = `bank:${company.id}:${to}:${movedAt.getTime()}`;
   const link = dash(company.id);
   switch (to) {
@@ -233,6 +268,10 @@ export function bankMessage(to: string, company: CompanyRef, movedAt: Date): Cli
       return { title: 'Bank application submitted', message: `Your bank application for ${company.name} is now in progress. The provider decides whether to approve it.`, type: 'info', category: 'stage', link, channels: ['in_portal'], dedupeKey: key };
     case 'provider_kyc_required':
       return { title: 'The bank needs to verify you', message: `The bank provider needs you to complete its own identity check for ${company.name}. Open the link in the portal.`, type: 'action_required', category: 'kyc', link, channels: ['email', 'whatsapp'], dedupeKey: key };
+    case 'approved':
+      return { title: 'Bank application approved', message: `The bank provider approved the application for ${company.name}. We will tell you when access has been handed over to your email address.`, type: 'success', category: 'stage', link, channels: ['email', 'whatsapp', 'in_portal'], dedupeKey: key };
+    case 'rejected':
+      return { title: 'Bank application not approved', message: `The bank provider did not approve the application for ${company.name}. Reason: ${reason.replace(/\s+/g, ' ').replace(/[.\s]+$/, '')}. Contact support to talk about next steps.`, type: 'warning', category: 'stage', link, channels: ['email', 'whatsapp', 'in_portal'], dedupeKey: key };
     case 'access_handed_over':
       return { title: 'Your bank account is ready', message: `Access to the ${company.name} bank account has been sent to your email address.`, type: 'success', category: 'stage', link, channels: ['email', 'whatsapp', 'in_portal'], dedupeKey: key };
     default:

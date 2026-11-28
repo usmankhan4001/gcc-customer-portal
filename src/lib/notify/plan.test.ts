@@ -121,6 +121,7 @@ describe('planReminders', () => {
     requirements: [req('passport'), req('address'), req('optional', false), { ...req('uae-only'), jurisdiction: 'uae' }],
     paid: [{ companyId: 'c1', paidAt: daysAgo(3) }],
     uploads: [],
+    requests: [],
     holds: [],
     ...over,
   });

@@ -5,7 +5,8 @@
  * Not covered because no data supports it yet: KYC link expiry, invoice due dates, tax and annual return
  * deadlines (the rules are free text).
  */
-import { buildChecklist, type RequirementRow, type UploadRow } from '@/lib/catalog/checklist';
+import type { RenewalType } from '@/lib/admin-ui/renewals';
+import { buildChecklist, type RequestRow, type RequirementRow, type UploadRow } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, type AnyStage, type CompanyStage } from '@/lib/staff/stages';
 import { followUpMark } from './due';
 import {
@@ -32,12 +33,14 @@ export interface ReminderData {
   /** Paid, not archived, cancelled or refunded, with an active client account. */
   companies: LiveCompany[];
   /** Open renewals only (not paid or renewed). */
-  renewals: { id: string; companyId: string; year: number; dueDate: Date }[];
+  renewals: { id: string; companyId: string; year: number; dueDate: Date; type?: RenewalType | null }[];
   requirements: (RequirementRow & { jurisdiction: string })[];
   /** When each company's formation order was paid: the moment the checklist documents were requested. */
   paid: { companyId: string; paidAt: Date | null }[];
   /** Active client uploads. */
   uploads: (UploadRow & { companyId: string | null; reviewedAt: Date | null })[];
+  /** Documents staff asked for. */
+  requests: (RequestRow & { company_id: string; requested_at: Date })[];
   /** Hold events from the audit log. */
   holds: { companyId: string | null; at: Date }[];
 }
@@ -66,15 +69,22 @@ export function planReminders(data: ReminderData, now: Date): DueReminder[] {
   for (const c of data.companies) {
     const uploads = data.uploads.filter((u) => u.companyId === c.id);
 
-    // Requested documents still missing: 3 and 7 days after payment, or after the rejection that asked again.
+    // Documents still missing, 3 and 7 days after the latest time they were asked for: payment or a rejection
+    // (only before filing), or a request from staff (at any stage).
     const paidAt = data.paid.find((p) => p.companyId === c.id)?.paidAt;
-    if (c.packageKey && paidAt && BEFORE_FILING.includes(c.stage)) {
-      const requirements = data.requirements.filter((r) => r.jurisdiction === c.jurisdiction);
+    const asked = data.requests.filter((r) => r.company_id === c.id);
+    const chased = !!c.packageKey && !!paidAt && BEFORE_FILING.includes(c.stage);
+    if ((chased || asked.length) && c.stage !== 'cancelled' && c.stage !== 'refunded') {
+      const requirements = c.packageKey ? data.requirements.filter((r) => r.jurisdiction === c.jurisdiction) : [];
       const requested = new Map<number, string[]>();
-      for (const item of buildChecklist(c.packageKey, requirements, uploads)) {
+      for (const item of buildChecklist(c.packageKey ?? '', requirements, uploads, asked)) {
         if (!item.required || (item.status !== 'not_uploaded' && item.status !== 'rejected')) continue;
-        const at = item.status === 'rejected' ? uploads.find((u) => u.id === item.documentId)?.reviewedAt : paidAt;
-        if (at) requested.set(at.getTime(), [...(requested.get(at.getTime()) ?? []), item.label]);
+        const rejectedAt = item.status === 'rejected' ? uploads.find((u) => u.id === item.documentId)?.reviewedAt : null;
+        const byStaff = asked.find((r) => r.requirement_key === item.key)?.requested_at;
+        // A rejected answer to a request starts the clock again, whatever the stage.
+        const listed = chased ? (item.status === 'rejected' ? rejectedAt : paidAt) : byStaff ? rejectedAt : null;
+        const at = Math.max(listed?.getTime() ?? 0, byStaff?.getTime() ?? 0);
+        if (at) requested.set(at, [...(requested.get(at) ?? []), item.label]);
       }
       for (const [time, labels] of requested) {
         const mark = followUpMark(new Date(time), now, [3, 7]);

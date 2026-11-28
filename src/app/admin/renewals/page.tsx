@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { RenewalRemindButton } from '@/components/admin/RenewalRemindButton';
 import { db } from '@/lib/db';
 import { companies, notifications, renewals, users } from '@/lib/db/schema';
-import { canRemind, deliveryLabel, dueBadge, parseWindow, RENEWAL_STATUS_LABEL, RENEWAL_WINDOWS } from '@/lib/admin-ui/renewals';
+import { canRemind, deliveryLabel, dueBadge, parseWindow, RENEWAL_STATUS_LABEL, RENEWAL_WINDOWS, renewalName } from '@/lib/admin-ui/renewals';
 import { daysUntilDue } from '@/lib/notify/due';
 import { requireStaff } from '@/lib/staff/session';
 import { can, canOnClient } from '@/lib/staff/roles';
@@ -78,7 +78,7 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
 
       <div className="admin-table-card">
         {rows.length === 0 ? (
-          <div className="cl-empty"><p>{within ? `No renewals are due in the next ${within} days.` : 'No renewals yet.'}</p></div>
+          <div className="cl-empty"><p>{within ? `No renewals are due in the next ${within} days.` : 'No renewals yet. Add them on a client record, under Renewals.'}</p></div>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -99,7 +99,7 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
                     <tr key={renewal.id}>
                       <td>
                         <Link href={`/admin/companies/${company.id}`}><strong>{company.company_name}</strong></Link>
-                        <div>{clientName ?? 'Client'} · {renewal.renewal_year}</div>
+                        <div>{clientName ?? 'Client'} · {renewalName(renewal.renewal_type)} {renewal.renewal_year}</div>
                       </td>
                       <td>
                         {formatDate(renewal.due_date)}

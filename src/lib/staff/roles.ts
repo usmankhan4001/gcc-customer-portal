@@ -48,6 +48,9 @@ export type Capability =
   | 'clients.assign' // choose which VA looks after a client
   | 'kyc.view' // passport and ID images, view only
   | 'documents.review' // request, accept and reject
+  | 'messages.send' // service messages; marketing is a separate right
+  | 'renewals.manage' // record renewal dates and mark them paid or renewed
+  | 'orders.screen' // orders stopped for a restricted industry
   | 'stage.change' // everything up to Filed with registry
   | 'bank.confirm' // Operations checks before a bank application goes to the provider
   | 'stage.incorporate' // mark Incorporated
@@ -78,6 +81,10 @@ const MATRIX: Record<Capability, Partial<Record<StaffRole, Scope>>> = {
   'clients.assign': { super_admin: 'all', operations: 'all' },
   'kyc.view': ALL_CLIENTS,
   'documents.review': ALL_CLIENTS,
+  'messages.send': ALL_CLIENTS,
+  // Not in the requirements grid: kept with the roles that own deadline data and compliance checks.
+  'renewals.manage': { super_admin: 'all', operations: 'all' },
+  'orders.screen': { super_admin: 'all', operations: 'all' },
   'stage.change': ALL_CLIENTS,
   'bank.confirm': { super_admin: 'all', operations: 'all' },
   'stage.incorporate': { super_admin: 'all', operations: 'all', incorporation_va: 'assigned' },

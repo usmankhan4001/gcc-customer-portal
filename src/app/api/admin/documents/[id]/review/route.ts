@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { catalogDocumentRequirements, companies, documents } from '@/lib/db/schema';
+import { catalogDocumentRequirements, companies, documentRequests, documents } from '@/lib/db/schema';
+import { CUSTOM_PREFIX } from '@/lib/catalog/checklist';
 import { requireStaff } from '@/lib/staff/session';
 import { recordAudit } from '@/lib/staff/audit';
 import { canOnClient } from '@/lib/staff/roles';
@@ -75,7 +76,13 @@ export async function POST(request: NextRequest, { params }: Params) {
     // A rejection tells the client why, once, in the same transaction.
     let delivery: PendingDelivery | null = null;
     if (!accept && company && doc.company_id) {
-      const [req] = doc.requirement_key
+      const [req] = doc.requirement_key?.startsWith(CUSTOM_PREFIX)
+        ? await tx
+            .select({ label: documentRequests.label })
+            .from(documentRequests)
+            .where(and(eq(documentRequests.company_id, doc.company_id), eq(documentRequests.requirement_key, doc.requirement_key)))
+            .limit(1)
+        : doc.requirement_key
         ? await tx
             .select({ label: catalogDocumentRequirements.label })
             .from(catalogDocumentRequirements)

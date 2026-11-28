@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { companies, orders, quotes, users } from '@/lib/db/schema';
+import { auditEvents, companies, orders, quotes, users } from '@/lib/db/schema';
+import { RESTRICTED } from '@/lib/orders/screening';
+import { alertScreeners } from '@/lib/orders/screening-alert';
 import { verifyToken } from '@/lib/auth';
 import { closeCheckoutSession, createCheckoutSession } from '@/lib/stripe';
 import { captureServerEvent } from '@/lib/posthog-server';
@@ -60,12 +62,19 @@ export async function POST(request: NextRequest) {
 
   // A restricted industry stops the order here and goes to staff; nothing is charged or created.
   if (details.inRestrictedIndustry) {
+    const [before] = await db
+      .select({ id: auditEvents.id })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.action, RESTRICTED), eq(auditEvents.entity_id, quote.id)))
+      .limit(1);
     await recordAudit(db, actor, {
-      action: 'order.restricted_industry',
+      action: RESTRICTED,
       entityType: 'order',
       entityId: quote.id,
-      details: { jurisdiction: quote.jurisdiction, activity: details.businessActivity },
+      details: { jurisdiction: quote.jurisdiction, activity: details.businessActivity, email: details.email },
     });
+    // One email per quote, however often the client presses the button.
+    if (!before) await alertScreeners(quote.jurisdiction);
     return NextResponse.json(
       { error: 'Your business type needs a manual review first. Our team will contact you. You have not been charged.', restricted: true },
       { status: 409 },

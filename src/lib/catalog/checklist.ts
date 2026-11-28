@@ -32,6 +32,17 @@ export interface ChecklistItem {
   documentId: string | null;
 }
 
+/** A document staff asked this client for. */
+export interface RequestRow {
+  requirement_key: string;
+  label: string;
+  note: string | null;
+  due_date: Date;
+}
+
+/** Marks a requested document that is not in the catalog. */
+export const CUSTOM_PREFIX = 'custom:';
+
 export const CHECKLIST_LABEL: Record<ChecklistStatus, string> = {
   not_uploaded: 'Not uploaded',
   uploaded: 'Uploaded',
@@ -41,12 +52,31 @@ export const CHECKLIST_LABEL: Record<ChecklistStatus, string> = {
 };
 
 /** Requirements that apply to this package (null package_key = every package), newest upload wins. */
-export function buildChecklist(packageKey: string, requirements: RequirementRow[], uploads: UploadRow[]): ChecklistItem[] {
-  const applicable = requirements
+export function buildChecklist(
+  packageKey: string,
+  requirements: RequirementRow[],
+  uploads: UploadRow[],
+  requests: RequestRow[] = [],
+): ChecklistItem[] {
+  const listed = requirements
     .filter((r) => r.package_key === null || r.package_key === packageKey)
     // A package-specific row replaces the all-packages row with the same key.
     .filter((r, _i, all) => r.package_key !== null || !all.some((o) => o.key === r.key && o.package_key === packageKey))
     .sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label));
+
+  // A request makes its item required and shows the date; one that is not listed is added at the end.
+  const asked = (q: RequestRow) =>
+    `Needed by ${q.due_date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })}.${q.note ? ` ${q.note}` : ''}`;
+  const applicable: RequirementRow[] = [
+    ...listed.map((r) => {
+      const q = requests.find((x) => x.requirement_key === r.key);
+      return q ? { ...r, required: true, help: asked(q) } : r;
+    }),
+    ...requests
+      .filter((q) => !listed.some((r) => r.key === q.requirement_key))
+      .sort((a, b) => a.due_date.getTime() - b.due_date.getTime())
+      .map((q) => ({ key: q.requirement_key, label: q.label, help: asked(q), required: true, package_key: null, sort: 0 })),
+  ];
 
   return applicable.map((r) => {
     const latest = uploads

@@ -63,6 +63,8 @@ vi.mock('@/lib/stripe', () => ({
   closeCheckoutSession: (...a: unknown[]) => closeCheckoutSession(...a),
 }));
 vi.mock('@/lib/posthog-server', () => ({ captureServerEvent: vi.fn() }));
+const alertScreeners = vi.fn();
+vi.mock('@/lib/orders/screening-alert', () => ({ alertScreeners: (...a: unknown[]) => alertScreeners(...a) }));
 vi.mock('@/lib/catalog/load', () => ({
   loadCatalog: async () => ({
     packages: [{ jurisdiction: 'hong-kong', key: 'self_ubo', name: 'Self as UBO', tier: 'tier_1_self', price_cents: 150000, currency: 'usd', active: true, timeline_min_days: 17, timeline_max_days: 25, timeline_note: null }],
@@ -210,6 +212,27 @@ describe('POST /api/orders', () => {
     expect(of('insert', orders)[0].values).toMatchObject({ amount_total: 150000, payment_status: 'unpaid' });
     expect((of('insert', orders)[0].values?.line_items as { timeline: string }).timeline).toBe('17 to 25 days');
     expect(createCheckoutSession.mock.calls[0][0]).toMatchObject({ amount: 150000, successUrl: expect.stringContaining('/dashboard/confirmation?order=o1') });
+  });
+
+  it('stops a restricted industry, logs it for staff and alerts them once', async () => {
+    let logged = false;
+    const base = world();
+    handler = (op) => {
+      if (op.table === auditEvents) {
+        if (op.kind === 'select') return logged ? [{ id: 'e1' }] : [];
+        logged = true;
+      }
+      return base(op);
+    };
+    for (let i = 0; i < 2; i++) {
+      const res = await post({ ...body, inRestrictedIndustry: true });
+      expect(res.status).toBe(409);
+      expect((await res.json()).restricted).toBe(true);
+    }
+    expect(of('insert', auditEvents)[0].values).toMatchObject({ action: 'order.restricted_industry', details: { email: 'ann@example.com' } });
+    expect(alertScreeners).toHaveBeenCalledTimes(1);
+    expect(of('insert', orders)).toHaveLength(0);
+    expect(createCheckoutSession).not.toHaveBeenCalled();
   });
 
   it('records nothing and charges nothing when the terms are not accepted', async () => {

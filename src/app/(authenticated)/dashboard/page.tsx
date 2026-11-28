@@ -9,11 +9,13 @@ import EmptyState from '@/components/portal/EmptyState';
 import CopyButton from '@/components/portal/CopyButton';
 import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
-import { catalogDocumentRequirements, companies, notifications, promoBanners, users, documents, orders, renewals, referrals } from '@/lib/db/schema';
+import { companies, notifications, promoBanners, users, documents, orders, renewals, referrals } from '@/lib/db/schema';
+import { loadChecklist } from '@/lib/catalog/load-checklist';
+import { renewalName } from '@/lib/admin-ui/renewals';
 import DocumentChecklist from '@/components/portal/DocumentChecklist';
 import CompanyDetailsTask from '@/components/portal/CompanyDetailsTask';
 import { companyDetailsOpen } from '@/lib/catalog/order';
-import { buildChecklist, nextClientAction } from '@/lib/catalog/checklist';
+import { nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
 import {
@@ -76,21 +78,23 @@ const NOTIFICATION_DOT: Record<string, string> = {
   warning: s.dotWarn,
 };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ company?: string }> }) {
+  const wanted = (await searchParams).company;
   const session = await getServerSession();
 
   const [user] = session
     ? await db.select().from(users).where(eq(users.id, session.userId)).limit(1)
     : [];
 
-  const [activeCompany] = session
+  const paidCompanies = session
     ? await db
         .select()
         .from(companies)
         .where(and(eq(companies.user_id, session.userId), ne(companies.status, 'lead')))
         .orderBy(desc(companies.created_at))
-        .limit(1)
     : [];
+  // Messages link to one company; anything else (or someone else's id) shows the newest.
+  const activeCompany = paidCompanies.find((c) => c.id === wanted) ?? paidCompanies[0];
 
   const allUserCompanies = session
     ? await db
@@ -153,39 +157,8 @@ export default async function DashboardPage() {
       ).length
     : 0;
 
-  // The checklist comes from managed catalog data, not from anything hard-coded here.
-  const checklist = activeCompany?.package_key
-    ? buildChecklist(
-        activeCompany.package_key,
-        (
-          await db
-            .select()
-            .from(catalogDocumentRequirements)
-            .where(
-              and(
-                eq(catalogDocumentRequirements.jurisdiction, activeCompany.jurisdiction),
-                eq(catalogDocumentRequirements.active, true),
-              ),
-            )
-        ).map((r) => ({ key: r.key, label: r.label, help: r.help, required: r.required, package_key: r.package_key, sort: r.sort })),
-        await db
-          .select({
-            id: documents.id,
-            requirement_key: documents.requirement_key,
-            review_status: documents.review_status,
-            rejection_reason: documents.rejection_reason,
-            created_at: documents.created_at,
-          })
-          .from(documents)
-          .where(
-            and(
-              eq(documents.company_id, activeCompany.id),
-              eq(documents.kind, 'client_upload'),
-              eq(documents.status, 'active'),
-            ),
-          ),
-      )
-    : [];
+  // The checklist comes from managed catalog data and staff requests, not from anything hard-coded here.
+  const checklist = activeCompany ? await loadChecklist(db, activeCompany) : [];
   const nextAction = nextClientAction(checklist);
   // First task after payment; it comes before document uploads.
   const needsNames = !!activeCompany?.package_key && !activeCompany.name_options?.length && companyDetailsOpen(activeCompany);
@@ -345,7 +318,7 @@ export default async function DashboardPage() {
                 return (
                   <li key={r.id} className={s.row}>
                     <div className={s.rowText}>
-                      <p className={s.rowTitle}>{r.status === 'renewed' ? 'Renewed' : `Year ${r.renewal_year} renewal`}</p>
+                      <p className={s.rowTitle}>{renewalName(r.renewal_type)} {r.renewal_year}</p>
                       <p className={s.rowMeta}>{r.due_date.toLocaleDateString()}</p>
                     </div>
                     <span className={`badge ${pill.badge}`}>{pill.label}</span>

@@ -7,6 +7,19 @@ export function parseWindow(value: unknown): (typeof RENEWAL_WINDOWS)[number] | 
   return RENEWAL_WINDOWS.find((w) => String(w) === value) ?? null;
 }
 
+export const RENEWAL_TYPES = ['annual_return', 'registered_office', 'nominee', 'tax_return'] as const;
+export type RenewalType = (typeof RENEWAL_TYPES)[number];
+
+export const RENEWAL_TYPE_LABEL: Record<RenewalType, string> = {
+  annual_return: 'Annual return',
+  registered_office: 'Registered office',
+  nominee: 'Nominee',
+  tax_return: 'Tax return',
+};
+
+/** "Annual return", or "Renewal" for a row recorded without a type. */
+export const renewalName = (type: RenewalType | null | undefined) => (type ? RENEWAL_TYPE_LABEL[type] : 'Renewal');
+
 export const RENEWAL_STATUS_LABEL: Record<string, string> = {
   upcoming: 'Not invoiced',
   invoiced: 'Invoiced',

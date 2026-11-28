@@ -307,6 +307,22 @@ export const catalogDocumentRequirements = pgTable(
 
 // A quote is the visitor's choice (package + add-ons) saved before any account exists. The id is the only
 // handle; totals are recomputed from the catalog at checkout, so nothing stored here is trusted for price.
+// A document staff asked one client for: either a checklist item or a custom one (requirement_key "custom:...").
+export const documentRequests = pgTable(
+  'document_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    company_id: uuid('company_id').references(() => companies.id).notNull(),
+    requirement_key: text('requirement_key').notNull(),
+    label: text('label').notNull(),
+    note: text('note'),
+    due_date: timestamp('due_date').notNull(),
+    requested_by: uuid('requested_by').references(() => users.id),
+    requested_at: timestamp('requested_at').defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('document_requests_company_key_idx').on(t.company_id, t.requirement_key)],
+);
+
 export const quotes = pgTable('quotes', {
   id: uuid('id').primaryKey().defaultRandom(),
   jurisdiction: text('jurisdiction').notNull(),
@@ -383,6 +399,8 @@ export const renewals = pgTable('renewals', {
   id: uuid('id').primaryKey().defaultRandom(),
   company_id: uuid('company_id').references(() => companies.id).notNull(),
   renewal_year: integer('renewal_year').notNull(),
+  // Null on rows made before staff chose a type.
+  renewal_type: text('renewal_type', { enum: ['annual_return', 'registered_office', 'nominee', 'tax_return'] }),
   due_date: timestamp('due_date').notNull(),
   status: text('status', {
     enum: ['upcoming', 'invoiced', 'paid', 'overdue', 'renewed'],

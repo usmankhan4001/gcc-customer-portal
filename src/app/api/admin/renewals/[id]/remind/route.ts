@@ -39,7 +39,7 @@ export async function POST(_request: Request, { params }: Params) {
     }
     // A manual reminder always has a message, however far away the date is.
     const message = renewalMessage(
-      { id, year: renewal.renewal_year, dueDate: renewal.due_date },
+      { id, year: renewal.renewal_year, dueDate: renewal.due_date, type: renewal.renewal_type },
       { id: company.id, name: company.company_name },
       new Date(),
       true,

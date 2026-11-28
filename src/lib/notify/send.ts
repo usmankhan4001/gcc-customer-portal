@@ -30,16 +30,22 @@ export async function queueClientMessage(exec: Exec, userId: string, m: ClientMe
   return row ? { notificationId: row.id, userId, message: m } : null;
 }
 
+/** What each channel did. A channel that was not tried is absent. */
+export interface DeliveryResult {
+  email_status?: 'sent' | 'failed';
+  whatsapp_status?: 'sent' | 'failed';
+}
+
 /**
  * Step 2, after the commit: email and WhatsApp. Failures are recorded on the row and never thrown, because
  * the change itself already happened. Payment notices are sent whatever the client's preferences say.
  */
-export async function deliverClientMessage({ notificationId, userId, message: m }: PendingDelivery): Promise<void> {
+export async function deliverClientMessage({ notificationId, userId, message: m }: PendingDelivery): Promise<DeliveryResult> {
+  const update: DeliveryResult = {};
   try {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    if (!user) return;
+    if (!user) return update;
     const mandatory = m.category === 'payment';
-    const update: { email_status?: 'sent' | 'failed'; whatsapp_status?: 'sent' | 'failed' } = {};
 
     if (m.channels.includes('email') && user.email && (mandatory || user.email_alerts_enabled)) {
       update.email_status = (await sendUpdateEmail(user.email, m.title, m.message, m.link)) ? 'sent' : 'failed';
@@ -55,4 +61,5 @@ export async function deliverClientMessage({ notificationId, userId, message: m 
   } catch (error) {
     console.error('[notify] delivery failed', error);
   }
+  return update;
 }

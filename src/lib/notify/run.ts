@@ -1,6 +1,6 @@
 import { and, eq, inArray, lt, notInArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { auditEvents, catalogDocumentRequirements, companies, documents, orders, renewals, users } from '@/lib/db/schema';
+import { auditEvents, catalogDocumentRequirements, companies, documentRequests, documents, orders, renewals, users } from '@/lib/db/schema';
 import { recordAudit, SYSTEM_ACTOR } from '@/lib/staff/audit';
 import { DAY_MS } from './due';
 import { planReminders, type ReminderData } from './plan';
@@ -30,12 +30,12 @@ async function loadReminderData(now: Date): Promise<ReminderData> {
       ),
     );
   const ids = live.map((c) => c.id);
-  if (!ids.length) return { companies: [], renewals: [], requirements: [], paid: [], uploads: [], holds: [] };
+  if (!ids.length) return { companies: [], renewals: [], requirements: [], paid: [], uploads: [], requests: [], holds: [] };
 
   return {
     companies: live,
     renewals: await db
-      .select({ id: renewals.id, companyId: renewals.company_id, year: renewals.renewal_year, dueDate: renewals.due_date })
+      .select({ id: renewals.id, companyId: renewals.company_id, year: renewals.renewal_year, dueDate: renewals.due_date, type: renewals.renewal_type })
       .from(renewals)
       .where(
         and(
@@ -62,6 +62,7 @@ async function loadReminderData(now: Date): Promise<ReminderData> {
       })
       .from(documents)
       .where(and(inArray(documents.company_id, ids), eq(documents.kind, 'client_upload'), eq(documents.status, 'active'))),
+    requests: await db.select().from(documentRequests).where(inArray(documentRequests.company_id, ids)),
     holds: await db
       .select({ companyId: auditEvents.company_id, at: auditEvents.created_at })
       .from(auditEvents)

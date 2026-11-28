@@ -96,8 +96,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       details: { from, to, ...(reason ? { reason } : {}) },
     });
     // Correcting a stage backwards is not news to the client. A message commits with the change it reports.
-    const forward = to !== 'rejected' && BANK_STAGES.indexOf(to!) > (from ? BANK_STAGES.indexOf(from as (typeof BANK_STAGES)[number]) : -1);
-    const message = forward ? bankMessage(to!, { id, name: company.company_name }, now) : null;
+    const news = to === 'rejected' || BANK_STAGES.indexOf(to!) > (from ? BANK_STAGES.indexOf(from as (typeof BANK_STAGES)[number]) : -1);
+    const message = news ? bankMessage(to!, { id, name: company.company_name }, now, reason) : null;
     return { status: 200 as const, stage: to, delivery: message ? await queueClientMessage(tx, company.user_id, message) : null };
   });
 

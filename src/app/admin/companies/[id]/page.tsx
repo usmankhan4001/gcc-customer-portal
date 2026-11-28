@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, like, ne, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { StageControl } from '@/components/admin/StageControl';
@@ -8,8 +8,14 @@ import { DocumentActions } from '@/components/admin/DocumentActions';
 import { AssignControl } from '@/components/admin/AssignControl';
 import { BankControl } from '@/components/admin/BankControl';
 import { DeliverableUpload } from '@/components/admin/DeliverableUpload';
+import { DocumentRequestForm } from '@/components/admin/DocumentRequestForm';
+import { MessageForm } from '@/components/admin/MessageForm';
+import { RenewalActions, RenewalAddForm } from '@/components/admin/RenewalForms';
+import { deliveryLabel, RENEWAL_STATUS_LABEL, renewalName, type RenewalType } from '@/lib/admin-ui/renewals';
+import { CHECKLIST_LABEL } from '@/lib/catalog/checklist';
+import { loadChecklist } from '@/lib/catalog/load-checklist';
 import { db } from '@/lib/db';
-import { companies, documents, orders, users } from '@/lib/db/schema';
+import { companies, documentRequests, documents, notifications, orders, renewals, users } from '@/lib/db/schema';
 import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient, STAFF_ROLES } from '@/lib/staff/roles';
 import { auditFor } from '@/lib/staff/queries';
@@ -24,6 +30,8 @@ const TABS = [
   { key: 'timeline', label: 'Timeline' },
   { key: 'documents', label: 'Documents' },
   { key: 'company', label: 'Company' },
+  { key: 'messages', label: 'Messages' },
+  { key: 'renewals', label: 'Renewals' },
 ] as const;
 
 /** One audit row as a sentence a person can read. */
@@ -44,6 +52,14 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return `Rejected ${x.fileName}: ${x.reason}`;
     case 'document.viewed':
       return `Viewed ${x.fileName}`;
+    case 'document.requested':
+      return `Requested "${x.label}" by ${formatDate(String(x.dueDate))}`;
+    case 'message.sent':
+      return `Message to the client: ${x.title}`;
+    case 'renewal.added':
+      return `Added ${renewalName(x.type as RenewalType)} due ${formatDate(String(x.dueDate))}`;
+    case 'renewal.updated':
+      return `Renewal changed from ${RENEWAL_STATUS_LABEL[String(x.from)] ?? x.from} to ${RENEWAL_STATUS_LABEL[String(x.to)] ?? x.to}`;
     case 'reminder.sent':
       return `Reminder to the client: ${x.title}`;
     case 'document.uploaded':
@@ -97,6 +113,23 @@ export default async function CompanyRecordPage({
     tab === 'documents'
       ? await db.select().from(documents).where(eq(documents.company_id, id)).orderBy(desc(documents.created_at))
       : [];
+  const checklist = tab === 'documents' ? await loadChecklist(db, c) : [];
+  const requests =
+    tab === 'documents'
+      ? await db.select().from(documentRequests).where(eq(documentRequests.company_id, id)).orderBy(desc(documentRequests.requested_at))
+      : [];
+  // Messages carry the company id in their link or their once-only key.
+  const sentMessages =
+    tab === 'messages'
+      ? await db
+          .select()
+          .from(notifications)
+          .where(and(eq(notifications.user_id, c.user_id), or(like(notifications.link_url, `%${id}%`), like(notifications.dedupe_key, `%${id}%`))))
+          .orderBy(desc(notifications.created_at))
+          .limit(100)
+      : [];
+  const companyRenewals =
+    tab === 'renewals' ? await db.select().from(renewals).where(eq(renewals.company_id, id)).orderBy(desc(renewals.due_date)) : [];
   const paidOrders =
     tab === 'company'
       ? await db.select({ id: orders.id }).from(orders).where(and(eq(orders.company_id, id), eq(orders.payment_status, 'paid')))
@@ -114,6 +147,9 @@ export default async function CompanyRecordPage({
   const idx = COMPANY_STAGES.indexOf(c.stage as (typeof COMPANY_STAGES)[number]);
   const next = idx >= 0 ? COMPANY_STAGES[idx + 1] : undefined;
   const mayDoc = (cap: 'documents.review' | 'kyc.view') => canOnClient(staff.dbRole, cap, staff.userId, c.assigned_to);
+  const paid = c.status !== 'lead';
+  const open = paid && c.stage !== 'cancelled' && c.stage !== 'refunded';
+  const mayRenew = paid && canOnClient(staff.dbRole, 'renewals.manage', staff.userId, c.assigned_to);
 
   return (
     <div className="wrap admin-page">
@@ -169,6 +205,35 @@ export default async function CompanyRecordPage({
                   </table>
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === 'documents' && open && mayDoc('documents.review') && (
+            <DocumentRequestForm
+              companyId={id}
+              options={checklist.filter((i) => i.status === 'not_uploaded' || i.status === 'rejected').map((i) => ({ key: i.key, label: i.label }))}
+            />
+          )}
+
+          {tab === 'documents' && requests.length > 0 && (
+            <div className="admin-table-card" style={{ marginBottom: 'var(--space-4)' }}>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead><tr><th>Requested</th><th>Due</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {requests.map((r) => {
+                      const item = checklist.find((i) => i.key === r.requirement_key);
+                      return (
+                        <tr key={r.id}>
+                          <td><strong>{r.label}</strong><div>Asked {formatDate(r.requested_at)}</div></td>
+                          <td>{formatDate(r.due_date)}</td>
+                          <td>{item ? CHECKLIST_LABEL[item.status] : '–'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -232,6 +297,68 @@ export default async function CompanyRecordPage({
                 </table>
               </div>
             </div>
+          )}
+          {tab === 'messages' && (
+            <>
+              {paid && canOnClient(staff.dbRole, 'messages.send', staff.userId, c.assigned_to) && <MessageForm companyId={id} />}
+              <div className="admin-table-card">
+                {sentMessages.length === 0 ? (
+                  <div className="cl-empty"><p>No messages yet.</p></div>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead><tr><th>When</th><th>Message</th><th>Delivery</th></tr></thead>
+                      <tbody>
+                        {sentMessages.map((m) => (
+                          <tr key={m.id}>
+                            <td>{formatDateTime(m.created_at)}</td>
+                            <td><strong>{m.title}</strong><div>{m.message}</div></td>
+                            <td>In portal. {deliveryLabel(m.email_status, m.whatsapp_status)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {tab === 'renewals' && (
+            <>
+              {mayRenew && <RenewalAddForm companyId={id} />}
+              <div className="admin-table-card">
+                {companyRenewals.length === 0 ? (
+                  <div className="cl-empty"><p>No renewals recorded.</p></div>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead><tr><th>Renewal</th><th>Due</th><th>Status</th>{mayRenew && <th className="is-right">Actions</th>}</tr></thead>
+                      <tbody>
+                        {companyRenewals.map((r) => (
+                          <tr key={r.id}>
+                            <td><strong>{renewalName(r.renewal_type)}</strong> {r.renewal_year}</td>
+                            <td>{formatDate(r.due_date)}</td>
+                            <td>{RENEWAL_STATUS_LABEL[r.status]}</td>
+                            {mayRenew && (
+                              <td className="is-right">
+                                <RenewalActions
+                                  key={`${r.status}:${r.due_date.getTime()}`}
+                                  renewalId={r.id}
+                                  status={r.status}
+                                  dueDate={r.due_date.toISOString().slice(0, 10)}
+                                  label={`${renewalName(r.renewal_type)} ${r.renewal_year}`}
+                                />
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
 
