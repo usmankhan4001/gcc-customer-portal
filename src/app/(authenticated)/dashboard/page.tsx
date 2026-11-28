@@ -203,6 +203,9 @@ export default async function DashboardPage() {
         .limit(3)
     : [];
 
+  // Renewal rows are newest first, so the last open one is the next due.
+  const renewalDate =
+    allRenewals.filter((r) => r.status !== 'paid' && r.status !== 'renewed').at(-1)?.due_date ?? activeCompany?.license_expiry_date;
   const firstName = user?.full_name?.split(' ')[0] || 'there';
   const status = healthStatus(activeCompany);
   const hasExpiringDocs = allDocuments.some((d) => d.expiry_date && d.expiry_date < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && d.expiry_date > new Date());
@@ -250,8 +253,8 @@ export default async function DashboardPage() {
                   <dd>{activeCompany.incorporation_date ? activeCompany.incorporation_date.toLocaleDateString() : 'In progress'}</dd>
                 </div>
                 <div>
-                  <dt>License expiry</dt>
-                  <dd>{activeCompany.license_expiry_date ? activeCompany.license_expiry_date.toLocaleDateString() : '—'}</dd>
+                  <dt>Renewal date</dt>
+                  <dd>{renewalDate ? renewalDate.toLocaleDateString() : '—'}</dd>
                 </div>
               </dl>
               <div className={s.actions}>
@@ -296,7 +299,7 @@ export default async function DashboardPage() {
         )}
 
         {activeCompany && checklist.length > 0 && (
-          <section className="card">
+          <section className="card" id="documents">
             <div className={s.head}>
               <h2>
                 <FileText size={20} />
@@ -309,7 +312,7 @@ export default async function DashboardPage() {
 
         {/* Deadlines */}
         {allRenewals.length > 0 && (
-          <section className="card">
+          <section className="card" id="renewals">
             <div className={s.head}>
               <h2>
                 <CalendarCheck size={20} />

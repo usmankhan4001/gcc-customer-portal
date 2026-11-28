@@ -1,36 +1,51 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatAmount, mockRenewals, renewalBadgeClass, summarizeRenewals } from './renewals';
+import { canRemind, deliveryLabel, dueBadge, parseWindow } from './renewals';
 
 const page = readFileSync(join(process.cwd(), 'src/app/admin/renewals/page.tsx'), 'utf8');
 
-describe('renewalBadgeClass (AC6)', () => {
+describe('parseWindow', () => {
   it.each([
-    ['Upcoming', 'badge badge-info'],
-    ['Overdue', 'badge badge-danger'],
-    ['Unknown', 'badge badge-danger'],
-  ])('%s -> %s', (status, cls) => expect(renewalBadgeClass(status)).toBe(cls));
+    ['30', 30],
+    ['60', 60],
+    ['90', 90],
+    ['45', null],
+    ['', null],
+    [undefined, null],
+  ])('%s -> %s', (v, out) => expect(parseWindow(v)).toBe(out));
 });
 
-describe('formatAmount', () => {
+describe('dueBadge', () => {
   it.each([
-    [0, '$0'],
-    [999, '$999'],
-    [1500, '$1,500'],
-    [45000, '$45,000'],
-  ])('%d -> %s', (n, out) => expect(formatAmount(n)).toBe(out));
+    [-2, '2 days overdue', 'badge badge-danger'],
+    [-1, '1 day overdue', 'badge badge-danger'],
+    [0, 'Due today', 'badge badge-danger'],
+    [1, '1 day left', 'badge badge-accent'],
+    [30, '30 days left', 'badge badge-accent'],
+    [31, '31 days left', 'badge badge-info'],
+  ])('%d', (days, label, cls) => expect(dueBadge(days)).toEqual({ label, cls }));
 });
 
-describe('summarizeRenewals (AC6)', () => {
+describe('canRemind', () => {
   it.each([
-    [[], { upcoming: 0, overdue: 0, revenue: 0 }],
-    [mockRenewals, { upcoming: 2, overdue: 2, revenue: 17000 }],
-    [mockRenewals.slice(0, 1), { upcoming: 1, overdue: 0, revenue: 5000 }],
-  ])('totals %#', (rows, out) => expect(summarizeRenewals(rows)).toEqual(out));
+    ['upcoming', 'active', 'documents_delivered', true],
+    ['invoiced', 'onboarding', 'incorporated', true],
+    ['overdue', 'suspended', 'documents_delivered', true],
+    ['paid', 'active', 'documents_delivered', false],
+    ['renewed', 'active', 'documents_delivered', false],
+    ['upcoming', 'archived', 'documents_delivered', false],
+    ['upcoming', 'lead', 'order_confirmed', false],
+    ['upcoming', 'active', 'cancelled', false],
+    ['upcoming', 'active', 'refunded', false],
+  ])('%s %s %s -> %s', (r, c, s, out) => expect(canRemind(r, c, s)).toBe(out));
 });
 
-describe('renewals page source (AC1-AC3)', () => {
+describe('deliveryLabel', () => {
+  it('names each channel', () => expect(deliveryLabel('sent', null)).toBe('Email sent, WhatsApp not sent'));
+});
+
+describe('renewals page source', () => {
   it('uses the page skeleton with one h1 via PageHeader', () => {
     expect(page).toContain('<div className="wrap admin-page">');
     expect(page).toContain('<PageHeader');
@@ -45,4 +60,5 @@ describe('renewals page source (AC1-AC3)', () => {
     expect(page).toContain('admin-table');
     expect(page).toContain('admin-metrics-grid');
   });
+  it('is scoped to the clients this person may see', () => expect(page).toContain('companyScope(staff)'));
 });

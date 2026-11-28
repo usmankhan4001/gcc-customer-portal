@@ -1,76 +1,141 @@
-import React from 'react';
-import { Bell, FileText } from 'lucide-react';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { SUMMARY_FIGURES, formatAmount, mockRenewals, renewalBadgeClass } from '@/lib/admin-ui/renewals';
+import { RenewalRemindButton } from '@/components/admin/RenewalRemindButton';
+import { db } from '@/lib/db';
+import { companies, notifications, renewals, users } from '@/lib/db/schema';
+import { canRemind, deliveryLabel, dueBadge, parseWindow, RENEWAL_STATUS_LABEL, RENEWAL_WINDOWS } from '@/lib/admin-ui/renewals';
+import { daysUntilDue } from '@/lib/notify/due';
+import { requireStaff } from '@/lib/staff/session';
+import { can, canOnClient } from '@/lib/staff/roles';
+import { companyScope } from '@/lib/staff/queries';
+import { formatDate, formatDateTime } from '@/lib/staff/ui';
 
-export default function RenewalsDashboard() {
+export const dynamic = 'force-dynamic';
+
+export default async function RenewalsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const staff = await requireStaff();
+  if (!staff) redirect('/auth?redirect=/admin/renewals');
+  if (!can(staff.dbRole, 'clients.view')) redirect('/admin/dashboard');
+
+  const within = parseWindow((await searchParams).days);
+  const client = alias(users, 'client_user');
+  // shortcut: no paging; every open renewal is loaded, then filtered, so the headline counts match the list.
+  const open = await db
+    .select({ renewal: renewals, company: companies, clientName: client.full_name })
+    .from(renewals)
+    .innerJoin(companies, eq(renewals.company_id, companies.id))
+    .leftJoin(client, eq(companies.user_id, client.id))
+    .where(and(companyScope(staff), ne(renewals.status, 'renewed')))
+    .orderBy(asc(renewals.due_date));
+
+  const now = new Date();
+  const all = open.map((r) => ({ ...r, days: daysUntilDue(r.renewal.due_date, now) }));
+  const unpaid = all.filter((r) => r.renewal.status !== 'paid');
+  // A window includes what is already overdue: it still needs doing.
+  const rows = within ? unpaid.filter((r) => r.days <= within) : all;
+
+  const clientIds = [...new Set(rows.map((r) => r.company.user_id))];
+  const log = clientIds.length
+    ? await db
+        .select()
+        .from(notifications)
+        .where(and(inArray(notifications.user_id, clientIds), eq(notifications.category, 'renewal')))
+        .orderBy(desc(notifications.created_at))
+    : [];
+
   return (
     <div className="wrap admin-page">
-      <PageHeader
-        eyebrow="Billing"
-        title="Renewals & Billing"
-        subtitle="Manage upcoming company license renewals and generate invoices."
-        actions={
-          <button type="button" className="btn btn-primary">
-            <Bell size={16} /> Send Bulk Reminders
-          </button>
-        }
-      />
+      <PageHeader eyebrow="Day to day" title="Renewals" subtitle="Company renewals by due date, with the reminders already sent." />
 
       <div className="admin-metrics-grid">
         <div className="card">
-          <p className="admin-form-note">Upcoming (30 days)</p>
-          <h3>{SUMMARY_FIGURES.upcoming}</h3>
-        </div>
-        <div className="card">
           <p className="admin-form-note">Overdue</p>
-          <h3>{SUMMARY_FIGURES.overdue}</h3>
+          <h3>{unpaid.filter((r) => r.days < 0).length}</h3>
         </div>
-        <div className="card">
-          <p className="admin-form-note">Expected Revenue</p>
-          <h3>{SUMMARY_FIGURES.revenue}</h3>
-        </div>
+        {RENEWAL_WINDOWS.map((w) => (
+          <div className="card" key={w}>
+            <p className="admin-form-note">Due in {w} days</p>
+            <h3>{unpaid.filter((r) => r.days >= 0 && r.days <= w).length}</h3>
+          </div>
+        ))}
       </div>
 
-      <div className="admin-section-head">
-        <h2>Expiring Licenses</h2>
-      </div>
-      {mockRenewals.length === 0 ? (
-        <div className="cl-empty"><p>No licenses are expiring.</p></div>
-      ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th className="hide-phone">Plan</th>
-                <th>Expiry Date</th>
-                <th className="hide-phone">Amount</th>
-                <th>Status</th>
-                <th className="is-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mockRenewals.map((renewal) => (
-                <tr key={renewal.id}>
-                  <td>{renewal.company}</td>
-                  <td className="hide-phone">{renewal.plan}</td>
-                  <td>{renewal.expiryDate}</td>
-                  <td className="hide-phone">{formatAmount(renewal.amount)}</td>
-                  <td>
-                    <span className={renewalBadgeClass(renewal.status)}>{renewal.status}</span>
-                  </td>
-                  <td className="is-right">
-                    <button type="button" className="btn">
-                      <FileText size={16} /> Generate Invoice & Notify
-                    </button>
-                  </td>
+      <nav className="admin-actions" aria-label="Filter by due date" style={{ margin: 'var(--space-4) 0' }}>
+        {[null, ...RENEWAL_WINDOWS].map((w) => (
+          <Link
+            key={w ?? 'all'}
+            href={w ? `/admin/renewals?days=${w}` : '/admin/renewals'}
+            className={`btn ${within === w ? 'btn-primary' : ''}`}
+            aria-current={within === w ? 'page' : undefined}
+          >
+            {w ? `${w} days and overdue` : 'All'}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="admin-table-card">
+        {rows.length === 0 ? (
+          <div className="cl-empty"><p>{within ? `No renewals are due in the next ${within} days.` : 'No renewals yet.'}</p></div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Renewal date</th>
+                  <th className="hide-phone">Invoice</th>
+                  <th className="hide-phone">Reminders sent</th>
+                  <th className="is-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {rows.map(({ renewal, company, clientName, days }) => {
+                  const sent = log.filter((n) => n.dedupe_key?.startsWith(`renewal:${renewal.id}:`));
+                  const badge = dueBadge(days);
+                  return (
+                    <tr key={renewal.id}>
+                      <td>
+                        <Link href={`/admin/companies/${company.id}`}><strong>{company.company_name}</strong></Link>
+                        <div>{clientName ?? 'Client'} · {renewal.renewal_year}</div>
+                      </td>
+                      <td>
+                        {formatDate(renewal.due_date)}
+                        {renewal.status !== 'paid' && <div><span className={badge.cls}>{badge.label}</span></div>}
+                      </td>
+                      <td className="hide-phone">{RENEWAL_STATUS_LABEL[renewal.status]}</td>
+                      <td className="hide-phone">
+                        {sent.length === 0 ? (
+                          'None'
+                        ) : (
+                          <details>
+                            <summary>{sent.length}, last {formatDate(sent[0].created_at)}</summary>
+                            <ul>
+                              {sent.map((n) => (
+                                <li key={n.id}>
+                                  {formatDateTime(n.created_at)}: {n.title}. {deliveryLabel(n.email_status, n.whatsapp_status)}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </td>
+                      <td className="is-right">
+                        {canRemind(renewal.status, company.status, company.stage) &&
+                          canOnClient(staff.dbRole, 'clients.view', staff.userId, company.assigned_to) && (
+                            <RenewalRemindButton renewalId={renewal.id} company={company.company_name} />
+                          )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

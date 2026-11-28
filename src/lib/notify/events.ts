@@ -4,13 +4,16 @@
  * the exact item it is about.
  */
 
+import { formatDate } from '@/lib/staff/ui';
+import { daysUntilDue, renewalMark } from './due';
+
 export type Channel = 'email' | 'whatsapp' | 'in_portal';
 
 export interface ClientMessage {
   title: string;
   message: string;
   type: 'info' | 'success' | 'warning' | 'action_required';
-  category: 'kyc' | 'payment' | 'document' | 'stage';
+  category: 'kyc' | 'payment' | 'document' | 'stage' | 'renewal';
   link: string;
   channels: Channel[];
   /** Same key = same moment; inserting it twice is a no-op, so the client is told once. */
@@ -143,6 +146,80 @@ export function documentRejectedMessage(company: CompanyRef, docLabel: string, r
     link: `/dashboard?company=${company.id}#documents`,
     channels: ['email', 'whatsapp', 'in_portal'],
     dedupeKey: `doc-rejected:${documentId}:${at.getTime()}`,
+  };
+}
+
+const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+
+/**
+ * Renewal reminder. The scheduled one is keyed by the mark (90, 60, 30, 7, due, overdue) and the due date, so a
+ * moved date starts again; a manual one is keyed by the day, so a double click cannot send twice.
+ * Null when nothing is scheduled yet (more than 90 days away).
+ */
+export function renewalMessage(
+  renewal: { id: string; year: number; dueDate: Date },
+  company: CompanyRef,
+  now: Date,
+  manual = false,
+): ClientMessage | null {
+  const days = daysUntilDue(renewal.dueDate, now);
+  const mark = renewalMark(days);
+  if (!manual && mark === null) return null;
+  const on = formatDate(renewal.dueDate);
+  const [title, when] =
+    days < 0
+      ? ['Renewal overdue', `was due on ${on} and is ${plural(-days)} overdue`]
+      : days === 0
+        ? ['Renewal due today', `is due today, ${on}`]
+        : [`Renewal due in ${plural(days)}`, `is due on ${on}, in ${plural(days)}`];
+  return {
+    title,
+    message: `The ${renewal.year} renewal for ${company.name} ${when}. Open the portal for details, or contact support.`,
+    type: days < 0 ? 'warning' : 'action_required',
+    category: 'renewal',
+    link: dash(company.id, 'renewals'),
+    channels: ['email', 'whatsapp', 'in_portal'],
+    dedupeKey: manual
+      ? `renewal:${renewal.id}:manual:${now.toISOString().slice(0, 10)}`
+      : `renewal:${renewal.id}:${renewal.dueDate.toISOString().slice(0, 10)}:${mark}`,
+  };
+}
+
+/** One reminder for everything requested at the same moment (at payment, or by one rejection). */
+export function documentReminderMessage(company: CompanyRef, labels: string[], requestedAt: Date, mark: number): ClientMessage {
+  return {
+    title: 'Documents still needed',
+    message: `We are still waiting for these documents for ${company.name}: ${labels.join(', ')}. Please upload them so we can continue your application.`,
+    type: 'action_required',
+    category: 'document',
+    link: dash(company.id, 'documents'),
+    channels: ['email', 'whatsapp'],
+    dedupeKey: `doc-reminder:${company.id}:${requestedAt.getTime()}:${mark}`,
+  };
+}
+
+export function signatureReminderMessage(company: CompanyRef, requestedAt: Date): ClientMessage {
+  return {
+    title: 'Reminder: signatures needed',
+    message: `Documents for ${company.name} are still waiting for your signature. Please use the signing link we sent you. If you have already signed, you can ignore this message.`,
+    type: 'action_required',
+    category: 'stage',
+    link: dash(company.id),
+    channels: ['email', 'whatsapp'],
+    dedupeKey: `signature-reminder:${company.id}:${requestedAt.getTime()}`,
+  };
+}
+
+/** The staff hold reason is deliberately left out: it is an internal note. */
+export function clientInactiveMessage(company: CompanyRef, heldAt: Date): ClientMessage {
+  return {
+    title: 'We are waiting for you',
+    message: `Your application for ${company.name} is on hold until we hear from you. Open the portal to see what is needed, or contact support.`,
+    type: 'action_required',
+    category: 'stage',
+    link: dash(company.id),
+    channels: ['email'],
+    dedupeKey: `client-inactive:${company.id}:${heldAt.getTime()}`,
   };
 }
 

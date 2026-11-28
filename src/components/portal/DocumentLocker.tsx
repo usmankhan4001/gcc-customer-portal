@@ -36,7 +36,7 @@ function statusBadge(status: DocumentBadgeStatus) {
 }
 
 // Same request as DownloadButton, restyled as a 44px icon button.
-function DownloadAction({ documentId, name }: { documentId: string; name: string }) {
+export function DownloadAction({ documentId, name }: { documentId: string; name: string }) {
   const [loading, setLoading] = useState(false);
 
   const handleDownload = async () => {
