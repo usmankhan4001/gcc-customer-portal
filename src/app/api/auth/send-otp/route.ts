@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { randomInt } from 'crypto';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { otpCodes } from '@/lib/db/schema';
 import { hashToken } from '@/lib/auth';
+import { devOtpAllowed } from '@/lib/auth-policy';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { sendWhatsAppOtp, sendTextMessage, sendWhatsAppMessage } from '@/lib/whatsapp';
 
 const OTP_TTL_MINUTES = 10;
@@ -27,6 +30,21 @@ export async function POST(request: Request) {
     }
 
     const whatsappNumber = normalizePhone(phone);
+
+    // 3 codes per number per 15 min and 10 per day (keyed on digits, so extra "+" signs don't open a
+    // new bucket), 30 per client IP per hour: generous because a proxy can make many users share one IP.
+    const digits = whatsappNumber.replace(/\D/g, '');
+    if (
+      !rateLimit(`otp:phone:${digits}`, 3, 15 * 60 * 1000) ||
+      !rateLimit(`otp:day:${digits}`, 10, 24 * 60 * 60 * 1000) ||
+      !rateLimit(`otp:ip:${clientIp(request)}`, 30, 60 * 60 * 1000)
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Too many code requests. Please wait a few minutes and try again.' },
+        { status: 429 }
+      );
+    }
+
     const otp = randomInt(100000, 999999).toString();
     const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
 
@@ -79,16 +97,26 @@ export async function POST(request: Request) {
         whatsAppError = err.message || 'WhatsApp dispatch error';
       }
     } else {
-      console.log(`[Auth DEV/DEMO] WhatsApp credentials not configured. OTP for ${whatsappNumber}: ${otp}`);
+      console.warn('[Auth] WhatsApp credentials not configured; no code was sent.');
     }
 
-    // If WhatsApp is unconfigured, failed, or we are in development, provide devOtp
-    const isDevOrFallback = !sentViaWhatsApp || process.env.NODE_ENV !== 'production' || !isWhatsAppConfigured;
+    // In production a failed send is an error, and the code is never returned to the caller.
+    if (!sentViaWhatsApp && !devOtpAllowed()) {
+      // Nobody received this code, so retire it: otherwise it only serves someone guessing it.
+      await db
+        .update(otpCodes)
+        .set({ consumed: true })
+        .where(and(eq(otpCodes.whatsapp_number, whatsappNumber), eq(otpCodes.otp_hash, hashToken(otp))));
+      return NextResponse.json(
+        { success: false, error: 'Could not send the verification code. Please try again.' },
+        { status: 502 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
       message: sentViaWhatsApp ? 'OTP sent via WhatsApp' : 'Verification code generated (Demo mode active)',
-      devOtp: isDevOrFallback ? otp : undefined,
+      devOtp: devOtpAllowed() ? otp : undefined,
     });
   } catch (error) {
     console.error('Error sending OTP:', error);

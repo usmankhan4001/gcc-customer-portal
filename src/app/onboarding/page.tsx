@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 import {
   User,
   EnvelopeSimple,
@@ -22,10 +23,10 @@ import PhoneInputWithCountry from '@/components/ui/PhoneInputWithCountry';
 import CountrySelect from '@/components/ui/CountrySelect';
 
 const OBJECTIVES = [
-  { value: 'tax_optimization', label: 'Tax Optimization', desc: '0% - 9% corporate tax & zero personal income tax', icon: TrendUp },
-  { value: 'banking_access', label: 'Global Banking', desc: 'Tier-1 corporate & multi-currency bank accounts', icon: Buildings },
+  { value: 'tax_optimization', label: 'Tax Optimization', desc: '0% - 9% corporate tax where conditions are met; home-country tax may apply', icon: TrendUp },
+  { value: 'banking_access', label: 'Global Banking', desc: 'Corporate & multi-currency accounts, subject to bank approval', icon: Buildings },
   { value: 'relocation', label: 'Physical Relocation', desc: 'Investor & Golden Visas for founder and family', icon: GlobeHemisphereWest },
-  { value: 'privacy', label: 'Asset Protection', desc: 'Nominee directorships & discrete holding structures', icon: EyeSlash },
+  { value: 'privacy', label: 'Asset Protection', desc: 'Holding structures; nominee privacy on the public registry only', icon: EyeSlash },
   { value: 'exploring', label: 'Exploring Options', desc: 'Evaluating the best jurisdiction for your business model', icon: Compass },
 ];
 
@@ -46,7 +47,7 @@ const TIMELINES = [
 function OnboardingWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams?.get('redirect') || '/dashboard';
+  const redirectTo = safeRedirectPath(searchParams?.get('redirect'));
 
   // Step indicator (1 to 3)
   const [step, setStep] = useState(1);

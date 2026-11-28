@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { companies, notifications, orders, users } from '@/lib/db/schema';
 import { sendWhatsAppMessage } from '@/lib/whatsapp';
@@ -50,25 +50,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ received: true });
       }
 
-      const [order] = await db
-        .update(orders)
-        .set({
-          payment_status: 'paid',
-          stripe_session_id: session.id,
-          stripe_payment_intent_id:
-            typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
-          paid_at: new Date(),
-        })
-        .where(eq(orders.id, orderId))
-        .returning();
+      // Stripe retries and replays events: only the first transition to "paid" returns a row.
+      // One transaction, so a failure part-way leaves the order unpaid and the retry still works.
+      const order = await db.transaction(async (tx) => {
+        const [paid] = await tx
+          .update(orders)
+          .set({
+            payment_status: 'paid',
+            stripe_session_id: session.id,
+            stripe_payment_intent_id:
+              typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
+            paid_at: new Date(),
+          })
+          .where(and(eq(orders.id, orderId), inArray(orders.payment_status, ['unpaid', 'processing', 'failed'])))
+          .returning();
 
-      const [company] = await db
-        .update(companies)
-        .set({ status: 'onboarding', updated_at: new Date() })
-        .where(eq(companies.id, companyId))
-        .returning();
+        // Never move a case backwards: only a company still at 'lead' becomes 'onboarding'.
+        if (paid) {
+          await tx
+            .update(companies)
+            .set({ status: 'onboarding', updated_at: new Date() })
+            .where(and(eq(companies.id, companyId), eq(companies.status, 'lead')));
+        }
+        return paid;
+      });
 
-      if (order && company) {
+      if (!order) {
+        console.log(`[webhooks/stripe] Order ${orderId} already processed or not found - no side effects`);
+        return NextResponse.json({ received: true });
+      }
+
+      const [company] = await db.select().from(companies).where(eq(companies.id, companyId)).limit(1);
+
+      if (company) {
         const [user] = await db.select().from(users).where(eq(users.id, company.user_id)).limit(1);
         if (user) {
           await sendWhatsAppMessage(user.whatsapp_number, 'order_confirmed', 'en', [
@@ -98,7 +112,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           });
         }
       } else {
-        console.error(`[webhooks/stripe] order ${orderId} or company ${companyId} not found`);
+        console.error(`[webhooks/stripe] company ${companyId} not found for order ${orderId}`);
       }
 
       console.log(`[webhooks/stripe] Order ${orderId} processed successfully`);

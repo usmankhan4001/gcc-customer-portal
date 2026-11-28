@@ -5,7 +5,7 @@ import Providers from '@/components/layout/Providers';
 export const metadata: Metadata = {
   title: 'GCCStartup',
   description:
-    'Form companies in UAE, Hong Kong, Singapore & Bahrain with guaranteed banking, 0% tax structures, and complete nominee privacy.',
+    'Company formation in the UAE, Hong Kong, Singapore and Bahrain. Bank accounts need bank approval, 0% tax applies only where conditions are met, and nominee privacy covers the public registry only.',
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon.ico',

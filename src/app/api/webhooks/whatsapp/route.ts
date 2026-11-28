@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { companies, notifications, users } from '@/lib/db/schema';
 import { sendPushToUser } from '@/lib/push';
 import { captureServerEvent } from '@/lib/posthog-server';
+import { extractKYCReference } from '@/lib/kyc-reference';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -66,17 +67,6 @@ function verifyWebhookSignature(
   }
 }
 
-// ---------------------------------------------------------------------------
-// KYC reference detection
-// ---------------------------------------------------------------------------
-
-const KYC_REFERENCE_PATTERN = /KYC[- ]?([A-Z0-9]{6,12})/i;
-
-function extractKYCReference(text: string): string | null {
-  const match = text.match(KYC_REFERENCE_PATTERN);
-  return match ? match[1] : null;
-}
-
 function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, '');
 }
@@ -96,6 +86,14 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
     return;
   }
 
+  // Meta redelivers messages: a reference this user already used must not advance another company.
+  const [used] = await db
+    .select({ id: companies.id })
+    .from(companies)
+    .where(and(eq(companies.user_id, user.id), eq(companies.official_kyc_reference, kycRef)))
+    .limit(1);
+  if (used) return;
+
   const [company] = await db
     .select()
     .from(companies)
@@ -108,7 +106,8 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
     return;
   }
 
-  await db
+  // Conditional on the stage, so of two concurrent deliveries only one advances and notifies.
+  const [advanced] = await db
     .update(companies)
     .set({
       official_kyc_completed: true,
@@ -116,7 +115,9 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
       status: 'filing_in_progress',
       updated_at: new Date(),
     })
-    .where(eq(companies.id, company.id));
+    .where(and(eq(companies.id, company.id), eq(companies.status, 'official_kyc_pending')))
+    .returning({ id: companies.id });
+  if (!advanced) return;
 
   const notifTitle = 'KYC Verified';
   const notifMessage = `Your KYC reference (${kycRef}) for ${company.company_name} has been received. We're now proceeding with government filing.`;
@@ -146,9 +147,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const body = await request.text();
 
     const signature = request.headers.get('X-Hub-Signature-256');
-    const appSecret = process.env.WHATSAPP_APP_SECRET!;
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
 
-    if (appSecret && !verifyWebhookSignature(body, signature, appSecret)) {
+    if (!appSecret) {
+      // Fail closed in production: without the secret anyone could forge KYC messages.
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[webhooks/whatsapp] WHATSAPP_APP_SECRET is not set - rejecting');
+        return NextResponse.json({ error: 'Webhook not configured' }, { status: 401 });
+      }
+      console.warn('[webhooks/whatsapp] WHATSAPP_APP_SECRET not set - skipping signature check (non-production only)');
+    } else if (!verifyWebhookSignature(body, signature, appSecret)) {
       console.error('[webhooks/whatsapp] Invalid signature');
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }

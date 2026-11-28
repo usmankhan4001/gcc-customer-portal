@@ -270,7 +270,7 @@ export default function CheckoutWizard({ params }: { params: Promise<{ id: strin
                   <span className="font-black text-gray-900">$3,500</span>
                 </div>
                 <p className="text-sm text-gray-700 font-medium leading-snug">
-                  Maximum privacy. GCCStartup acts as the registered nominee. Includes 1 bank account introduction.
+                  GCCStartup acts as the registered nominee, for privacy on the public registry only: banks and authorities still see you as owner. Includes 1 bank account introduction (approval is the bank&apos;s decision).
                 </p>
                 {formData.tier === 'standard' && <div className="absolute top-4 right-4 w-3.5 h-3.5 rounded-full bg-primary" />}
               </label>

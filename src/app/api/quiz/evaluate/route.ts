@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
         if (goal === 'tax_optimization' && (attrs.taxRate.startsWith('0') )) {
           score += 20;
-          reasons.push(`${attrs.taxRate} tax rate`);
+          reasons.push(`${attrs.taxRate} tax rate, conditions apply`);
         }
         if (goal === 'banking_access' && attrs.bankingDifficulty === 'easy') {
           score += 20;
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         }
         if (goal === 'privacy' && (id === 'bvi' || id === 'uae')) {
           score += 15;
-          reasons.push('strong privacy/nominee options');
+          reasons.push('public-registry privacy options');
         }
 
         if (wants_relocation && attrs.residencyPathway) {
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
           jurisdiction: id,
           name: attrs.name,
           score,
-          rationale: reasons.length ? reasons.join(', ') : `${attrs.taxRate} tax, ~${attrs.setupDays} day setup`,
+          rationale: reasons.length ? reasons.join(', ') : `${attrs.taxRate} tax (conditions apply), ~${attrs.setupDays} day setup`,
         };
       }
     );

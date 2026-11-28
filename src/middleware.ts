@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'gccstartup-dev-secret'
-);
+import { getJwtSecret } from '@/lib/jwt-secret';
 
 const PUBLIC_PATHS = [
   '/api/',
@@ -23,6 +20,7 @@ function isPublicPath(pathname: string): boolean {
 }
 
 async function verifyJwt(token: string): Promise<Record<string, unknown> | null> {
+  const secret = getJwtSecret(); // outside try: misconfiguration must fail loudly
   try {
     const { payload } = await jwtVerify(token, secret);
     return payload as unknown as Record<string, unknown>;
@@ -70,11 +68,7 @@ export async function middleware(request: NextRequest) {
       return response;
     }
 
-    const response = NextResponse.next();
-    response.headers.set('x-user-id', (payload.sub as string) || '');
-    response.headers.set('x-user-email', (payload.email as string) || '');
-    response.headers.set('x-user-role', (payload.role as string) || '');
-    return response;
+    return NextResponse.next();
   }
 
   if (pathname.startsWith('/admin')) {
@@ -94,11 +88,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/', request.url));
     }
 
-    const response = NextResponse.next();
-    response.headers.set('x-user-id', (payload.sub as string) || '');
-    response.headers.set('x-user-email', (payload.email as string) || '');
-    response.headers.set('x-user-role', role);
-    return response;
+    return NextResponse.next();
   }
 
   return NextResponse.next();

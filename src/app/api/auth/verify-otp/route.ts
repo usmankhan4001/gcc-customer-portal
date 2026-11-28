@@ -4,6 +4,8 @@ import { and, desc, eq, gt } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { otpCodes, users } from '@/lib/db/schema';
 import { generateToken, hashToken } from '@/lib/auth';
+import { devOtpAllowed } from '@/lib/auth-policy';
+import { rateLimit } from '@/lib/rate-limit';
 
 function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, '');
@@ -28,95 +30,60 @@ export async function POST(request: Request) {
     const cleanOtp = otp.trim();
     const otpHash = hashToken(cleanOtp);
 
-    let isValid = false;
-    let candidateId: string | null = null;
-
-    // Check DB for matching valid OTP
-    try {
-      const candidates = await db
-        .select()
-        .from(otpCodes)
-        .where(
-          and(
-            eq(otpCodes.whatsapp_number, whatsappNumber),
-            eq(otpCodes.consumed, false),
-            gt(otpCodes.expires_at, new Date())
-          )
+    const [candidate] = await db
+      .select()
+      .from(otpCodes)
+      .where(
+        and(
+          eq(otpCodes.whatsapp_number, whatsappNumber),
+          eq(otpCodes.consumed, false),
+          gt(otpCodes.expires_at, new Date())
         )
-        .orderBy(desc(otpCodes.created_at))
-        .limit(5);
+      )
+      .orderBy(desc(otpCodes.created_at))
+      .limit(1);
 
-      console.log(`[Auth] OTP verify for ${whatsappNumber}: found ${candidates.length} valid OTP(s) in DB`);
-
-      if (candidates.length > 0) {
-        console.log(`[Auth] Expected hash: ${candidates[0].otp_hash}, Received hash: ${otpHash}`);
-      }
-
-      const candidate = candidates[0];
-      if (candidate && candidate.otp_hash === otpHash) {
-        isValid = true;
-        candidateId = candidate.id;
-      } else if (candidates.length > 0) {
-        console.warn(`[Auth] OTP hash mismatch for ${whatsappNumber}. User entered wrong code.`);
-      } else {
-        console.warn(`[Auth] No valid OTP records found for ${whatsappNumber}. Either expired, consumed, or never stored.`);
-      }
-    } catch (dbErr) {
-      console.error('[Auth] DB lookup for OTP failed:', dbErr);
+    // 5 guesses per issued code (counted in memory; send-otp limits how many codes a number gets).
+    if (candidate && !rateLimit(`otp:verify:${candidate.id}`, 5, 10 * 60 * 1000)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many incorrect attempts. Please request a new code.' },
+        { status: 429 }
+      );
     }
 
-    // Support universal demo/dev fallback OTP (123456) when WhatsApp credentials are not configured or in dev
-    const isWhatsAppConfigured =
-      Boolean(process.env.WHATSAPP_ACCESS_TOKEN) &&
-      process.env.WHATSAPP_ACCESS_TOKEN !== 'xxx' &&
-      Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID) &&
-      process.env.WHATSAPP_PHONE_NUMBER_ID !== 'xxx';
+    let isValid = false;
+    if (candidate && candidate.otp_hash === otpHash) {
+      // Atomic consume: of two concurrent correct submissions only one flips consumed false -> true.
+      const [claimed] = await db
+        .update(otpCodes)
+        .set({ consumed: true })
+        .where(and(eq(otpCodes.id, candidate.id), eq(otpCodes.consumed, false)))
+        .returning({ id: otpCodes.id });
+      isValid = Boolean(claimed);
+    }
 
-    if (!isValid && (!isWhatsAppConfigured || process.env.NODE_ENV !== 'production')) {
-      if (cleanOtp === '123456') {
-        isValid = true;
-      }
+    // Fixed dev code 123456, never in production.
+    if (!isValid && devOtpAllowed() && cleanOtp === '123456') {
+      isValid = true;
     }
 
     if (!isValid) {
       return NextResponse.json({ success: false, error: 'Invalid or expired OTP' }, { status: 400 });
     }
 
-    // Mark OTP as consumed if found in DB
-    if (candidateId) {
-      try {
-        await db.update(otpCodes).set({ consumed: true }).where(eq(otpCodes.id, candidateId));
-      } catch (err) {
-        console.warn('[Auth] Failed to mark OTP as consumed:', err);
-      }
-    }
-
-    let user: any = null;
-    try {
-      const [existingUser] = await db.select().from(users).where(eq(users.whatsapp_number, whatsappNumber)).limit(1);
-      user = existingUser;
-
-      if (!user) {
-        const [newUser] = await db
-          .insert(users)
-          .values({ whatsapp_number: whatsappNumber, role: 'client' })
-          .returning();
-        user = newUser;
-      }
-    } catch (dbErr) {
-      console.warn('[Auth] DB error querying/creating user, using fallback user profile:', dbErr);
-      user = {
-        id: '00000000-0000-0000-0000-000000000001',
-        email: '',
-        role: 'client',
-        full_name: null,
-      };
+    // A database failure here is a 500: never issue a session for a made-up user.
+    let [user] = await db.select().from(users).where(eq(users.whatsapp_number, whatsappNumber)).limit(1);
+    if (!user) {
+      [user] = await db
+        .insert(users)
+        .values({ whatsapp_number: whatsappNumber, role: 'client' })
+        .returning();
     }
 
     const token = await generateToken({
       userId: user.id,
       email: user.email ?? '',
-      role: user.role || 'client',
+      role: user.role,
     });
 
     const cookieStore = await cookies();

@@ -23,7 +23,7 @@ function checkExposure(jurisdiction: string): PrivacyResult {
       publicRegistry: false,
       crsReporting: true,
       uboConfidential: true,
-      recommendation: 'UAE maintains high privacy: Shareholder and UBO registries are private and not accessible to the general public.',
+      recommendation: 'UAE shareholder and UBO registers are not open to general public search. Banks and authorities still see the beneficial owner.',
     },
     bvi: {
       jurisdiction: 'British Virgin Islands (BVI)',
@@ -31,7 +31,7 @@ function checkExposure(jurisdiction: string): PrivacyResult {
       publicRegistry: false,
       crsReporting: true,
       uboConfidential: true,
-      recommendation: 'Complete public anonymity. Director & UBO registers are held securely by registered agents and closed to public inspection.',
+      recommendation: 'Director and UBO details are not open to general public search. Registered agents, banks and authorities still see the beneficial owner.',
     },
     uk: {
       jurisdiction: 'United Kingdom (Companies House)',
@@ -135,7 +135,7 @@ export default function UBOPrivacyChecker() {
                 <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                   result.exposureScore < 40 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                 }`}>
-                  {result.exposureScore < 40 ? 'Low Exposure (Private)' : 'High Public Exposure'}
+                  {result.exposureScore < 40 ? 'Low Public Exposure' : 'High Public Exposure'}
                 </span>
               </div>
 
@@ -146,7 +146,7 @@ export default function UBOPrivacyChecker() {
                 </div>
                 <div className="bg-gray-50 p-3 rounded-lg border border-gray-100">
                   <span className="text-gray-400 block text-[10px]">UBO Protection</span>
-                  <span className="font-bold text-gray-900">{result.uboConfidential ? 'Protected' : 'Disclosed Online'}</span>
+                  <span className="font-bold text-gray-900">{result.uboConfidential ? 'Not Published' : 'Disclosed Online'}</span>
                 </div>
               </div>
 
@@ -155,7 +155,7 @@ export default function UBOPrivacyChecker() {
               </p>
 
               <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-                <span className="text-xs text-gray-500">Need nominee director or holding privacy?</span>
+                <span className="text-xs text-gray-500">Nominees cover the public registry only. Banks and authorities still see the owner.</span>
                 <Link
                   href="/services"
                   className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-700"

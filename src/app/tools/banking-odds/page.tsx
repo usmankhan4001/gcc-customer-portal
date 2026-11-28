@@ -135,9 +135,9 @@ export default function BankingOddsMatcher() {
             </div>
 
             <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 text-center space-y-3 mt-4">
-              <h3 className="text-sm font-bold text-primary">Need Guaranteed Banking Support?</h3>
+              <h3 className="text-sm font-bold text-primary">Need Banking Support?</h3>
               <p className="text-gray-600 text-xs max-w-md mx-auto">
-                Our banking compliance officers manage relationship officer submissions, compliance files, and fast-track opening.
+                Our banking compliance officers manage relationship officer submissions and compliance files. These figures are estimates: each bank decides, and approval is not guaranteed.
               </p>
               <Link
                 href="/services"
