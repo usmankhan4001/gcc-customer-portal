@@ -64,7 +64,7 @@ export function buildChecklist(
     .filter((r, _i, all) => r.package_key !== null || !all.some((o) => o.key === r.key && o.package_key === packageKey))
     .sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label));
 
-  // A request makes its item required and shows the date; one that is not listed is added at the end.
+  // A request makes its item required and shows the date; a custom one is added at the end.
   const asked = (q: RequestRow) =>
     `Needed by ${q.due_date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })}.${q.note ? ` ${q.note}` : ''}`;
   const applicable: RequirementRow[] = [
@@ -73,7 +73,7 @@ export function buildChecklist(
       return q ? { ...r, required: true, help: asked(q) } : r;
     }),
     ...requests
-      .filter((q) => !listed.some((r) => r.key === q.requirement_key))
+      .filter((q) => q.requirement_key.startsWith(CUSTOM_PREFIX))
       .sort((a, b) => a.due_date.getTime() - b.due_date.getTime())
       .map((q) => ({ key: q.requirement_key, label: q.label, help: asked(q), required: true, package_key: null, sort: 0 })),
   ];

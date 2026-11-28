@@ -5,8 +5,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { and, eq, ne, desc, isNull, or } from 'drizzle-orm';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { catalogDocumentRequirements, companies, documents, documentVersions } from '@/lib/db/schema';
-import { UPLOAD_MIME_TYPES } from '@/lib/catalog/checklist';
+import { catalogDocumentRequirements, companies, documentRequests, documents, documentVersions } from '@/lib/db/schema';
+import { CUSTOM_PREFIX, UPLOAD_MIME_TYPES } from '@/lib/catalog/checklist';
 import { recordAudit } from '@/lib/staff/audit';
 
 interface PresignRequest {
@@ -59,8 +59,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Checklist upload: the file answers one catalog requirement of one of the client's own paid companies.
-    let requirement: typeof catalogDocumentRequirements.$inferSelect | undefined;
+    // Checklist upload: the file answers one catalog requirement, or one document staff asked for, of one of the
+    // client's own paid companies.
+    let requirement: { key: string; category: string } | undefined;
     let company: typeof companies.$inferSelect | undefined;
     if (requirement_key) {
       if (!company_id || !(UPLOAD_MIME_TYPES as readonly string[]).includes(mime_type)) {
@@ -72,18 +73,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         .where(and(eq(companies.id, company_id), eq(companies.user_id, session.userId), ne(companies.status, 'lead')))
         .limit(1);
       if (!company) return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-      [requirement] = await db
-        .select()
-        .from(catalogDocumentRequirements)
-        .where(
-          and(
-            eq(catalogDocumentRequirements.jurisdiction, company.jurisdiction),
-            eq(catalogDocumentRequirements.key, requirement_key),
-            eq(catalogDocumentRequirements.active, true),
-            or(isNull(catalogDocumentRequirements.package_key), eq(catalogDocumentRequirements.package_key, company.package_key ?? '')),
-          ),
-        )
-        .limit(1);
+      if (requirement_key.startsWith(CUSTOM_PREFIX)) {
+        const [asked] = await db
+          .select({ key: documentRequests.requirement_key })
+          .from(documentRequests)
+          .where(and(eq(documentRequests.company_id, company.id), eq(documentRequests.requirement_key, requirement_key)))
+          .limit(1);
+        requirement = asked && { key: asked.key, category: 'other' };
+      } else {
+        [requirement] = await db
+          .select()
+          .from(catalogDocumentRequirements)
+          .where(
+            and(
+              eq(catalogDocumentRequirements.jurisdiction, company.jurisdiction),
+              eq(catalogDocumentRequirements.key, requirement_key),
+              eq(catalogDocumentRequirements.active, true),
+              or(isNull(catalogDocumentRequirements.package_key), eq(catalogDocumentRequirements.package_key, company.package_key ?? '')),
+            ),
+          )
+          .limit(1);
+      }
       if (!requirement) return NextResponse.json({ error: 'Unknown document requirement' }, { status: 400 });
     } else {
       [company] = await db

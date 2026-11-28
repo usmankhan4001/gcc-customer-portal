@@ -39,6 +39,7 @@ function chain(kind: string, table?: unknown) {
       keys.add(key);
       return resolve([{ id: `n${keys.size}` }]);
     }
+    if (kind === 'insert' && op.table === documents) return resolve([{ id: 'doc1' }]);
     return resolve(kind === 'select' ? (rows.get(op.table) ?? []) : []);
   };
   return c;
@@ -59,6 +60,9 @@ const sendWhatsAppMessage = vi.fn();
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: (...a: unknown[]) => sendWhatsAppMessage(...a) }));
 const requireStaff = vi.fn();
 vi.mock('@/lib/staff/session', () => ({ requireStaff: () => requireStaff() }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 't' }) }) }));
+vi.mock('@/lib/auth', () => ({ verifyToken: async () => ({ userId: 'u1', role: 'client', email: 'client@example.test' }) }));
+vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: async () => 'https://storage.test/put' }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const NOW = new Date('2026-11-28T06:00:00Z');
@@ -110,6 +114,10 @@ describe('checklist with staff requests', () => {
     expect(items[0].help).toBe('Needed by 05 Dec 2026.');
     expect(items[1]).toMatchObject({ label: 'Label custom:abc', help: 'Needed by 05 Dec 2026. Both sides.', status: 'not_uploaded' });
   });
+});
+
+it('drops a request for a catalog item that has since left the list', () => {
+  expect(buildChecklist('self_ubo', [], [], [asked('retired')])).toEqual([]);
 });
 
 describe('parseDocumentRequest', () => {
@@ -221,6 +229,39 @@ describe('POST /api/admin/companies/:id/document-requests', () => {
     expect((await call()).status).toBe(404);
     rows.set(companies, [{ company: company({ stage: 'cancelled' }), accountStatus: 'active' }]);
     expect((await call()).status).toBe(409);
+  });
+});
+
+describe('uploading a custom requested document', () => {
+  const upload = async () =>
+    (await import('@/app/api/vault/presign/route')).POST(
+      post({ company_id: ID, requirement_key: 'custom:abc', file_name: 'letter.pdf', file_size: 10, mime_type: 'application/pdf' }),
+    );
+  const saved = () => ops.filter((o) => o.kind === 'insert' && o.table === documents);
+  const asks = (table: unknown) => new PgDialect().sqlToQuery(ops.find((o) => o.table === table)!.where as never).params;
+  beforeEach(() => {
+    rows.set(companies, [company()]).set(documents, []).set(documentRequests, []);
+  });
+
+  it('is refused unless staff asked this company for it', async () => {
+    expect((await upload()).status).toBe(400);
+    expect(asks(documentRequests)).toEqual([ID, 'custom:abc']);
+    expect(saved()).toHaveLength(0);
+  });
+
+  it("is refused for a company that is not the client's", async () => {
+    rows.set(companies, []).set(documentRequests, [{ key: 'custom:abc' }]);
+    expect((await upload()).status).toBe(404);
+    expect(asks(companies)).toEqual([ID, 'u1', 'lead']);
+    expect(saved()).toHaveLength(0);
+  });
+
+  it('is saved against the request', async () => {
+    rows.set(documentRequests, [{ key: 'custom:abc' }]);
+    const res = await upload();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ upload_url: 'https://storage.test/put' });
+    expect(saved()[0].values).toMatchObject({ requirement_key: 'custom:abc', category: 'other', company_id: ID, user_id: 'u1' });
   });
 });
 

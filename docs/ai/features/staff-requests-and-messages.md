@@ -27,7 +27,7 @@ Staff ask a client for a document and write service messages from the client rec
 `tests/staff-actions.test.ts`, `tests/order-flow.test.ts`.
 
 ## Protected-zone touchpoints
-Uploading a custom request needs `src/app/api/vault/presign` to look it up in `document_requests` (human approval).
+`src/app/api/vault/presign` looks custom requests up in `document_requests`, for the signed-in client's own paid company only (owner approved 2026-11-28).
 
 ## Known gaps
 - No "Messages failed" dashboard card, message templates, scheduling or group sends.
