@@ -59,7 +59,7 @@ export default async function DashboardPage() {
     { label: 'Waiting on client for more than 3 days', n: counts.waitingOnClient3d, href: '/admin/companies?hold=client3', icon: Clock },
     { label: 'Signatures pending', n: counts.signaturesPending, href: '/admin/companies?stage=signatures_pending', icon: PenLine },
     { label: 'Bank KYC pending', n: counts.bankKycPending, href: '/admin/companies?bank=provider_kyc_required', icon: Banknote },
-    { label: 'Renewals due in 30 days', n: counts.renewalsDue30, href: '/admin/renewals', icon: RefreshCcw },
+    { label: 'Renewals due in 30 days', n: counts.renewalsDue30, href: '/admin/renewals?days=30', icon: RefreshCcw },
   ];
 
   const stageCount = new Map((overview?.byStage ?? []).map((s) => [s.stage, s.n]));

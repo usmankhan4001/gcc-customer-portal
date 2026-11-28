@@ -234,7 +234,8 @@ const escapeHtml = (s: string) =>
 export async function sendUpdateEmail(to: string, title: string, message: string, linkPath: string): Promise<boolean> {
   const base = process.env.NEXT_PUBLIC_APP_URL || 'https://portal.gccstartup.com';
   try {
-    await getResend().emails.send({
+    // Resend reports API failures in the result instead of throwing.
+    const result = await getResend().emails.send({
       from: FROM_ADDRESS,
       to,
       subject: title,
@@ -247,6 +248,10 @@ export async function sendUpdateEmail(to: string, title: string, message: string
 <p style="font-size:12px;color:#64748B;margin:32px 0 0 0;">GCC Startup</p>
 </div></body></html>`,
     });
+    if (result?.error) {
+      console.error('[Email] Failed to send update email:', result.error);
+      return false;
+    }
     return true;
   } catch (error) {
     console.error('[Email] Failed to send update email:', error);

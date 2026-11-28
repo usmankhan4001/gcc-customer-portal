@@ -42,6 +42,8 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return `Rejected ${x.fileName}: ${x.reason}`;
     case 'document.viewed':
       return `Viewed ${x.fileName}`;
+    case 'reminder.sent':
+      return `Reminder to the client: ${x.title}`;
     default:
       return action;
   }

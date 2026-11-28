@@ -1,36 +1,38 @@
-export type RenewalStatus = 'Upcoming' | 'Overdue';
+/** Display rules for the admin Renewals page. */
 
-export interface Renewal {
-  id: number;
-  company: string;
-  expiryDate: string;
-  status: RenewalStatus;
-  amount: number;
-  plan: string;
+export const RENEWAL_WINDOWS = [30, 60, 90] as const;
+
+/** The 30 / 60 / 90 filter from the URL, or null for every renewal. */
+export function parseWindow(value: unknown): (typeof RENEWAL_WINDOWS)[number] | null {
+  return RENEWAL_WINDOWS.find((w) => String(w) === value) ?? null;
 }
 
-export const mockRenewals: Renewal[] = [
-  { id: 1, company: 'Tech Innovators LLC', expiryDate: '2026-09-15', status: 'Upcoming', amount: 5000, plan: 'Enterprise' },
-  { id: 2, company: 'Global Traders Inc.', expiryDate: '2026-08-25', status: 'Overdue', amount: 2500, plan: 'Pro' },
-  { id: 3, company: 'NextGen Solutions', expiryDate: '2026-09-28', status: 'Upcoming', amount: 1500, plan: 'Basic' },
-  { id: 4, company: 'Alpha Group', expiryDate: '2026-08-10', status: 'Overdue', amount: 8000, plan: 'Enterprise' },
-];
+export const RENEWAL_STATUS_LABEL: Record<string, string> = {
+  upcoming: 'Not invoiced',
+  invoiced: 'Invoiced',
+  paid: 'Paid',
+  overdue: 'Overdue',
+  renewed: 'Renewed',
+};
 
-// The page's headline figures are still static sample data, unchanged from before the restyle.
-export const SUMMARY_FIGURES = { upcoming: '12', overdue: '3', revenue: '$45,000' };
-
-export function renewalBadgeClass(status: string): string {
-  return status === 'Upcoming' ? 'badge badge-info' : 'badge badge-danger';
+/** Badge for the due date, from calendar days left (negative = overdue). */
+export function dueBadge(days: number): { label: string; cls: string } {
+  if (days < 0) return { label: `${-days} day${days === -1 ? '' : 's'} overdue`, cls: 'badge badge-danger' };
+  if (days === 0) return { label: 'Due today', cls: 'badge badge-danger' };
+  return { label: `${days} day${days === 1 ? '' : 's'} left`, cls: days <= 30 ? 'badge badge-accent' : 'badge badge-info' };
 }
 
-export function formatAmount(amount: number): string {
-  return `$${amount.toLocaleString()}`;
+/** A paid or finished renewal, or an unpaid or ended company, is never reminded. */
+export function canRemind(renewalStatus: string, companyStatus: string, stage: string): boolean {
+  return (
+    !['paid', 'renewed'].includes(renewalStatus) &&
+    !['lead', 'archived'].includes(companyStatus) &&
+    !['cancelled', 'refunded'].includes(stage)
+  );
 }
 
-export function summarizeRenewals(rows: Renewal[]) {
-  return {
-    upcoming: rows.filter((r) => r.status === 'Upcoming').length,
-    overdue: rows.filter((r) => r.status === 'Overdue').length,
-    revenue: rows.reduce((sum, r) => sum + r.amount, 0),
-  };
+const DELIVERY: Record<string, string> = { sent: 'sent', failed: 'failed', not_sent: 'not sent' };
+
+export function deliveryLabel(email: string | null, whatsapp: string | null): string {
+  return `Email ${DELIVERY[email ?? 'not_sent']}, WhatsApp ${DELIVERY[whatsapp ?? 'not_sent']}`;
 }
