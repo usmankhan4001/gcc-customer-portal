@@ -75,6 +75,14 @@ export function constructWebhookEvent(
   }
 }
 
+/** Expires an earlier checkout so it can no longer be paid once the order changes. False if it was already completed. */
+export async function closeCheckoutSession(sessionId: string): Promise<boolean> {
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
+  if (session.status === 'complete') return false;
+  if (session.status === 'open') await getStripe().checkout.sessions.expire(sessionId);
+  return true;
+}
+
 export async function getPaymentStatus(
   sessionId: string
 ): Promise<Stripe.Checkout.Session> {

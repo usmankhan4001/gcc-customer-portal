@@ -11,6 +11,8 @@ import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
 import { catalogDocumentRequirements, companies, notifications, promoBanners, users, documents, orders, renewals, referrals } from '@/lib/db/schema';
 import DocumentChecklist from '@/components/portal/DocumentChecklist';
+import CompanyDetailsTask from '@/components/portal/CompanyDetailsTask';
+import { companyDetailsOpen } from '@/lib/catalog/order';
 import { buildChecklist, nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
@@ -185,6 +187,8 @@ export default async function DashboardPage() {
       )
     : [];
   const nextAction = nextClientAction(checklist);
+  // First task after payment; it comes before document uploads.
+  const needsNames = !!activeCompany?.package_key && !activeCompany.name_options?.length && companyDetailsOpen(activeCompany);
   const stageStep = activeCompany ? COMPANY_STAGES.indexOf(activeCompany.stage as CompanyStage) : -1;
 
   const now = new Date();
@@ -268,7 +272,19 @@ export default async function DashboardPage() {
         </section>
 
         {/* Pipeline progress */}
-        {activeCompany && nextAction && (
+        {activeCompany && needsNames && (
+          <section className="card" aria-labelledby="first-task">
+            <div className={s.head}>
+              <h2 id="first-task">
+                <WarningCircle size={20} />
+                Action needed: your company names
+              </h2>
+            </div>
+            <CompanyDetailsTask companyId={activeCompany.id} activity={activeCompany.business_activity ?? ''} />
+          </section>
+        )}
+
+        {activeCompany && !needsNames && nextAction && (
           <section className="card" role="status">
             <div className={s.head}>
               <h2>
@@ -436,6 +452,11 @@ export default async function DashboardPage() {
                     </div>
                     <div className={s.rowEnd}>
                       <span className={`badge ${pay.badge}`}>{pay.label}</span>
+                      {o.payment_status === 'paid' && (
+                        <a href={`/api/orders/${o.id}/invoice`} className={s.link}>
+                          Invoice (PDF)
+                        </a>
+                      )}
                       {o.payment_status === 'unpaid' && (
                         <Link
                           href={buildPayNowUrl(o, allUserCompanies.length > 0 ? allUserCompanies : activeCompany)}

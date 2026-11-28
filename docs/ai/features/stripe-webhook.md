@@ -1,5 +1,7 @@
 # Feature: Stripe webhook
 
+> **Out of date.** The paid path is now one transaction and a failed or expired session only affects the order's current checkout. See [quote-first-checkout](quote-first-checkout.md).
+
 **Slug**: stripe-webhook   **Area**: [checkout-and-orders](../modules/checkout-and-orders.md)   **Status**: partial   **Last verified against code**: 2026-10-30
 
 ## What it does

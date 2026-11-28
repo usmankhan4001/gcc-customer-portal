@@ -45,6 +45,10 @@ export const users = pgTable('users', {
   password_hash: text('password_hash'),
   role: roleEnum('role').default('client').notNull(),
   country_of_residence: text('country_of_residence'),
+  // The number the client proved they hold with a one-time code. Verified only while it equals whatsapp_number,
+  // so any other path that changes the number un-verifies it without having to remember to.
+  whatsapp_verified_number: text('whatsapp_verified_number'),
+  whatsapp_verified_at: timestamp('whatsapp_verified_at'),
   avatar_url: text('avatar_url'),
   whatsapp_alerts_enabled: boolean('whatsapp_alerts_enabled').default(true).notNull(),
   email_alerts_enabled: boolean('email_alerts_enabled').default(true).notNull(),
@@ -97,6 +101,9 @@ export const companies = pgTable('companies', {
   assigned_to: uuid('assigned_to').references((): any => users.id),
   // Which catalog package was bought (catalog_packages.key); `tier` above is the nearest legacy value.
   package_key: text('package_key'),
+  // Given by the client as their first dashboard task: up to three options (first preferred) and what the company does.
+  name_options: jsonb('name_options').$type<string[]>(),
+  business_activity: text('business_activity'),
   annual_revenue_estimate: integer('annual_revenue_estimate'),
   fiscal_year_end: text('fiscal_year_end'), // "MM-DD"
   // Registration pipeline (src/lib/staff/stages.ts). `status` above is the older lifecycle field.

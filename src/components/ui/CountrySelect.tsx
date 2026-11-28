@@ -8,6 +8,7 @@ interface CountrySelectProps {
   value: string;
   onChange: (countryName: string) => void;
   disabled?: boolean;
+  required?: boolean;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export default function CountrySelect({
   value,
   onChange,
   disabled = false,
+  required = false,
   className = '',
 }: CountrySelectProps) {
   return (
@@ -25,8 +27,10 @@ export default function CountrySelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
+        required={required}
         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-900"
       >
+        {!value && <option value="">Select a country</option>}
         {COUNTRIES.map((country) => (
           <option key={country.code} value={country.name}>
             {country.flag} {country.name}

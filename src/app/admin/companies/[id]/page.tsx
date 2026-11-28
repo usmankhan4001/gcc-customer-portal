@@ -9,7 +9,7 @@ import { AssignControl } from '@/components/admin/AssignControl';
 import { BankControl } from '@/components/admin/BankControl';
 import { DeliverableUpload } from '@/components/admin/DeliverableUpload';
 import { db } from '@/lib/db';
-import { companies, documents, users } from '@/lib/db/schema';
+import { companies, documents, orders, users } from '@/lib/db/schema';
 import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient, STAFF_ROLES } from '@/lib/staff/roles';
 import { auditFor } from '@/lib/staff/queries';
@@ -58,6 +58,12 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return 'Confirmed bank ownership details match the verified identity';
     case 'bank.ops_review':
       return 'Recorded the Operations review before bank submission';
+    case 'order.terms_accepted':
+      return `Client accepted the terms and engagement agreement (version ${x.termsVersion})`;
+    case 'company.details_submitted':
+      return `Client gave the company name options: ${(Array.isArray(x.names) ? x.names : []).join(', ')}`;
+    case 'invoice.downloaded':
+      return `Downloaded invoice ${x.number}`;
     default:
       return action;
   }
@@ -90,6 +96,10 @@ export default async function CompanyRecordPage({
   const docs =
     tab === 'documents'
       ? await db.select().from(documents).where(eq(documents.company_id, id)).orderBy(desc(documents.created_at))
+      : [];
+  const paidOrders =
+    tab === 'company'
+      ? await db.select({ id: orders.id }).from(orders).where(and(eq(orders.company_id, id), eq(orders.payment_status, 'paid')))
       : [];
   const events = tab === 'timeline' ? await auditFor({ companyId: id, limit: 100 }) : [];
   const staffList = can(staff.dbRole, 'clients.assign')
@@ -206,6 +216,8 @@ export default async function CompanyRecordPage({
                 <table className="admin-table">
                   <tbody>
                     <tr><td>Company name</td><td>{c.company_name}</td></tr>
+                    <tr><td>Name options</td><td>{c.name_options?.length ? c.name_options.map((n, i) => `${i + 1}. ${n}`).join(' · ') : '–'}</td></tr>
+                    <tr><td>Nature of business</td><td>{c.business_activity ?? '–'}</td></tr>
                     <tr><td>Jurisdiction</td><td>{c.jurisdiction}</td></tr>
                     <tr><td>Package</td><td>{TIER_LABEL[c.tier] ?? c.tier}</td></tr>
                     <tr><td>Registration number</td><td>{c.registration_number ?? '–'}</td></tr>
@@ -213,6 +225,9 @@ export default async function CompanyRecordPage({
                     <tr><td>Filing reference</td><td>{c.filing_reference ?? '–'}</td></tr>
                     <tr><td>Client email</td><td>{row.clientEmail ?? '–'}</td></tr>
                     <tr><td>Client WhatsApp</td><td>{row.clientPhone}</td></tr>
+                    {paidOrders.map((o) => (
+                      <tr key={o.id}><td>Invoice</td><td><a href={`/api/orders/${o.id}/invoice`}>Download PDF</a></td></tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

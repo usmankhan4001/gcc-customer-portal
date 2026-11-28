@@ -1,5 +1,7 @@
 # Feature: Service catalog and checkout
 
+> **Retired 2026-11-28.** `/checkout/[id]` now redirects to `/start/[id]` and `POST /api/checkout` was removed. See [quote-first-checkout](quote-first-checkout.md). The text below describes the old flow.
+
 **Slug**: service-catalog-and-checkout   **Area**: [checkout-and-orders](../modules/checkout-and-orders.md)   **Status**: partial   **Last verified against code**: 2026-10-30
 
 ## What it does
