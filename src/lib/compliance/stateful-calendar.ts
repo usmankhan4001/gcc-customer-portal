@@ -242,7 +242,7 @@ function generateFiscalYearEnds(
     const actualDay = Math.min(fyeDay, lastDayOfMonth);
     const fyeDate = new Date(Date.UTC(y, fyeMonth - 1, actualDay));
     // The first financial year must end on or after the incorporation date
-    if (fyeDate >= incDate || list.length === 0) {
+    if (fyeDate >= incDate) {
       list.push(fyeDate);
     }
   }
@@ -272,6 +272,8 @@ export function calculateStatutoryDeadlines(
   const fyeDates = generateFiscalYearEnds(incDate, fyeMonth, fyeDay, normalizedRefDate);
 
   const items: StatutoryDeadlineItem[] = [];
+  // Yearly cycles to generate: enough to reach the year after the reference date.
+  const years = Math.max(6, normalizedRefDate.getUTCFullYear() - incDate.getUTCFullYear() + 2);
 
   // Helper to build a final item
   const buildItem = (
@@ -284,7 +286,10 @@ export function calculateStatutoryDeadlines(
     filingPortalUrl: string,
     description: string
   ) => {
-    const chosenDate = resolveActiveOccurrence(candidates, normalizedRefDate);
+    const chosenDate = resolveActiveOccurrence(
+      candidates.filter((d) => d >= incDate), // nothing can fall due before the company exists
+      normalizedRefDate
+    );
     if (Number.isNaN(chosenDate.getTime())) return;
 
     const daysRemaining = daysBetweenUtc(normalizedRefDate, chosenDate);
@@ -320,7 +325,7 @@ export function calculateStatutoryDeadlines(
   if (jurisdiction === 'uae') {
     // Trade License Annual Renewal (12 months post-incorporation anniversary)
     const licenseCandidates: Date[] = [];
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= years; k++) {
       licenseCandidates.push(addYearsClamped(incDate, k));
     }
     buildItem(
@@ -335,7 +340,13 @@ export function calculateStatutoryDeadlines(
     );
 
     // Corporate Tax Return (9 months post fiscal year end)
-    const ctCandidates = fyeDates.map((fye) => addMonthsClamped(fye, 9));
+    // Corporate tax only covers financial years starting on or after 1 June 2023.
+    const ctCandidates = fyeDates
+      .filter((fye) => {
+        const periodStart = addDaysUtc(addYearsClamped(fye, -1), 1);
+        return Math.max(periodStart.getTime(), incDate.getTime()) >= Date.UTC(2023, 5, 1);
+      })
+      .map((fye) => addMonthsClamped(fye, 9));
     buildItem(
       'uae-corporate-tax-return',
       'Corporate Tax Return & Payment (Form CT)',
@@ -345,32 +356,6 @@ export function calculateStatutoryDeadlines(
       'Federal Tax Authority (FTA)',
       'https://eservices.tax.gov.ae',
       'Mandatory corporate tax declaration within 9 months following the end of the financial year.'
-    );
-
-    // Economic Substance Regulations (ESR) Notification (within 6 months post FYE)
-    const esrNotifCandidates = fyeDates.map((fye) => addMonthsClamped(fye, 6));
-    buildItem(
-      'uae-esr-notification',
-      'Economic Substance Regulations (ESR) Notification',
-      'esr',
-      esrNotifCandidates,
-      'AED 20,000 penalty for failure to submit statutory ESR notification.',
-      'Ministry of Finance (MoF)',
-      'https://mof.gov.ae',
-      'Annual regulatory notification confirming whether licensee conducted a Relevant Activity.'
-    );
-
-    // ESR Annual Report (within 12 months post FYE)
-    const esrReportCandidates = fyeDates.map((fye) => addMonthsClamped(fye, 12));
-    buildItem(
-      'uae-esr-report',
-      'Economic Substance Regulations (ESR) Annual Report',
-      'esr',
-      esrReportCandidates,
-      'AED 50,000 fine for first year non-filing, escalating to AED 400,000 for repeated failure.',
-      'Ministry of Finance (MoF)',
-      'https://mof.gov.ae',
-      'Detailed economic substance reporting demonstrating core income generating activities.'
     );
 
     // VAT Return (Quarterly, 28th day following period end) if registered
@@ -404,7 +389,7 @@ export function calculateStatutoryDeadlines(
   else if (jurisdiction === 'hong-kong') {
     // Annual Return (NAR1) - within 42 days of incorporation anniversary
     const nar1Candidates: Date[] = [];
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= years; k++) {
       const anniversary = addYearsClamped(incDate, k);
       nar1Candidates.push(addDaysUtc(anniversary, 42));
     }
@@ -421,7 +406,7 @@ export function calculateStatutoryDeadlines(
 
     // Business Registration Certificate (BRC) Renewal (anniversary of incorporation)
     const brcCandidates: Date[] = [];
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= years; k++) {
       brcCandidates.push(addYearsClamped(incDate, k));
     }
     buildItem(
@@ -439,7 +424,7 @@ export function calculateStatutoryDeadlines(
     const birCandidates: Date[] = [];
     const firstBir = addMonthsClamped(incDate, 18);
     birCandidates.push(firstBir);
-    for (let k = 1; k <= 5; k++) {
+    for (let k = 1; k <= years; k++) {
       birCandidates.push(addYearsClamped(firstBir, k));
     }
     buildItem(
@@ -531,7 +516,7 @@ export function calculateStatutoryDeadlines(
   else if (jurisdiction === 'bahrain') {
     // Commercial Registration (CR) Annual Renewal (12 months post incorporation)
     const crCandidates: Date[] = [];
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= years; k++) {
       crCandidates.push(addYearsClamped(incDate, k));
     }
     buildItem(
@@ -605,7 +590,7 @@ export function calculateStatutoryDeadlines(
     const firstArd = addMonthsClamped(incDate, 6);
     const firstB1 = addDaysUtc(firstArd, 28);
     b1Candidates.push(firstB1);
-    for (let k = 1; k <= 5; k++) {
+    for (let k = 1; k <= years; k++) {
       const subArd = addYearsClamped(firstArd, k);
       b1Candidates.push(addDaysUtc(subArd, 28));
     }
@@ -673,7 +658,7 @@ export function calculateStatutoryDeadlines(
       // Cayman Islands Annual Return & Fee (Jan 31 of year following incorporation)
       const caymanArCandidates: Date[] = [];
       const startYear = incDate.getUTCFullYear() + 1;
-      for (let y = startYear; y <= startYear + 5; y++) {
+      for (let y = startYear; y <= startYear + years; y++) {
         caymanArCandidates.push(new Date(Date.UTC(y, 0, 31)));
       }
       buildItem(
@@ -691,7 +676,7 @@ export function calculateStatutoryDeadlines(
       const bviCandidates: Date[] = [];
       const startYear = incDate.getUTCFullYear() + 1;
       const isFirstHalf = incDate.getUTCMonth() < 6; // Jan-Jun
-      for (let y = startYear; y <= startYear + 5; y++) {
+      for (let y = startYear; y <= startYear + years; y++) {
         if (isFirstHalf) {
           bviCandidates.push(new Date(Date.UTC(y, 4, 31))); // May 31
         } else {

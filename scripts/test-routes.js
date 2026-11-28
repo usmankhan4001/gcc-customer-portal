@@ -17,10 +17,8 @@ const routes = [
   // 10 Lead-Gen Micro-Tools
   '/tools',
   '/tools/tax-calculator',
-  '/tools/banking-odds',
   '/tools/jurisdiction-quiz',
   '/tools/name-checker',
-  '/tools/generate-nda',
   '/tools/invoice-generator',
   '/tools/qfzp-eligibility',
   '/tools/ubo-privacy',

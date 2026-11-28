@@ -269,7 +269,7 @@ export default function InvoiceGenerator() {
         )}
 
         <p className={`${s.muted} ${s.medium}`}>
-          Generated invoices feature official corporate structuring layout, jurisdiction tax details, and compliant itemized breakdown.
+          Invoices show your details and an itemised total. They do not calculate tax, so check local invoicing and tax rules before sending.
         </p>
       </main>
     </>

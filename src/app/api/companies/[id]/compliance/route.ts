@@ -42,13 +42,16 @@ export async function GET(
   const isVatParam = searchParams.get('isVatRegistered');
   const isVatRegistered = isVatParam !== null ? isVatParam === 'true' : undefined;
 
-  const deadlines = calculateStatutoryDeadlines({
-    jurisdiction: company.jurisdiction,
-    incorporationDate: company.incorporation_date ?? company.created_at,
-    fiscalYearEnd: company.fiscal_year_end ?? undefined,
-    referenceDate: referenceDateParam,
-    isVatRegistered,
-  });
+  // No real incorporation date means no deadlines; the record's creation date is not a substitute.
+  const deadlines = company.incorporation_date
+    ? calculateStatutoryDeadlines({
+        jurisdiction: company.jurisdiction,
+        incorporationDate: company.incorporation_date,
+        fiscalYearEnd: company.fiscal_year_end ?? undefined,
+        referenceDate: referenceDateParam,
+        isVatRegistered,
+      })
+    : [];
 
   const summary = getComplianceSummary(deadlines);
 

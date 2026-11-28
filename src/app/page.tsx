@@ -15,7 +15,7 @@ export default function WelcomeScreen() {
         </h1>
 
         <p className="mt-5 text-base sm:text-xl text-[#334155] font-normal max-w-md leading-relaxed">
-          Premium corporate formations, 0% tax structuring, guaranteed tier-1 banking &amp; nominee privacy across 6 jurisdictions.
+          Company formation and bank account applications across 6 jurisdictions. Banks and providers decide on approval.
         </p>
 
         <div className="mt-6 flex items-center gap-2 text-xs font-semibold text-[#64748B]">

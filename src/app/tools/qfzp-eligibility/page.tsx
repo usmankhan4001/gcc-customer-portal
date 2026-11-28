@@ -37,8 +37,8 @@ export default function QFZPEligibilityChecker() {
   return (
     <>
       <BannerHeader
-        title="0% Corporate Tax (QFZP) Checker"
-        subtitle="Under UAE Cabinet Decision No. 55/2023, qualifying free zone income is subject to 0% Corporate Tax."
+        title="Free Zone Corporate Tax (QFZP) Check"
+        subtitle="A Qualifying Free Zone Person pays 0% on qualifying income only, if all conditions are met (UAE Cabinet Decision No. 55/2023)."
       />
 
       <main className={`wrap ${s.main}`}>
@@ -62,7 +62,7 @@ export default function QFZPEligibilityChecker() {
               </label>
             </div>
             <div className="admin-form-actions">
-              <button type="submit" className="btn btn-primary">Evaluate 0% tax eligibility</button>
+              <button type="submit" className="btn btn-primary">Check screening points</button>
             </div>
           </form>
 
@@ -82,7 +82,7 @@ export default function QFZPEligibilityChecker() {
                 </div>
 
                 <div className={s.cta}>
-                  <span className={s.muted}>Need help structuring your 0% corporate tax return?</span>
+                  <span className={s.muted}>Need help with your corporate tax position?</span>
                   <Link href="/services" className={s.link}>
                     Consult tax specialist <ArrowRight size={16} />
                   </Link>

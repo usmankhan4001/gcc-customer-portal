@@ -8,7 +8,7 @@ export const VAT_THRESHOLD_VOLUNTARY = 187500; // AED 187.5k voluntary
 export type VatStatus = 'mandatory' | 'voluntary' | 'below';
 
 export const VAT_BUSINESS_TYPE_OPTIONS = [
-  { value: 'B2B_Foreign', label: 'B2B Foreign Clients (Zero-Rated Export of Services)' },
+  { value: 'B2B_Foreign', label: 'B2B Foreign Clients (exports may be zero-rated, on conditions)' },
   { value: 'B2B_Local', label: 'B2B Local UAE Clients (Standard 5% VAT)' },
   { value: 'B2C', label: 'B2C Retail / Direct Consumers' },
 ] as const;

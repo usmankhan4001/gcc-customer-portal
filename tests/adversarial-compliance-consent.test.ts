@@ -277,14 +277,14 @@ describe('ADVERSARIAL STRESS TEST: Stateful Compliance Calendar (Date Math & Lea
       expect(dOverdueAged.status).toBe('overdue');
     });
 
-    it('reveals bug: companies incorporated > 6 years ago produce ancient deadlines because anniversary loop is capped at k <= 6', () => {
+    it('keeps anniversary deadlines current for companies incorporated more than 6 years ago', () => {
       // 1. UAE
       const uaeVintage = calculateStatutoryDeadlines({
         jurisdiction: 'uae',
         incorporationDate: '2012-04-10',
         referenceDate: '2026-02-15',
       }).find((d) => d.id === 'uae-trade-license-renewal')!;
-      expect(uaeVintage.deadlineDate).toBe('2018-04-10'); // Capped at 2012 + 6 years
+      expect(uaeVintage.deadlineDate).toBe('2025-04-10');
 
       // 2. Hong Kong (NAR1 & BRC)
       const hkVintage = calculateStatutoryDeadlines({
@@ -292,26 +292,24 @@ describe('ADVERSARIAL STRESS TEST: Stateful Compliance Calendar (Date Math & Lea
         incorporationDate: '2015-05-10',
         referenceDate: '2026-02-15',
       }).find((d) => d.id === 'hk-brc-renewal')!;
-      expect(hkVintage.deadlineDate).toBe('2021-05-10'); // Capped at 2015 + 6 years
+      expect(hkVintage.deadlineDate).toBe('2025-05-10');
 
-      // 3. Cayman Islands (Annual return fee capped at startYear + 5)
+      // 3. Cayman Islands
       const caymanVintage = calculateStatutoryDeadlines({
         jurisdiction: 'cayman',
         incorporationDate: '2015-01-01',
         referenceDate: '2026-02-15',
       }).find((d) => d.id === 'cayman-annual-return-fee')!;
-      expect(caymanVintage.deadlineDate).toBe('2021-01-31'); // Capped at 2016 + 5 years
+      expect(caymanVintage.deadlineDate).toBe('2026-01-31');
 
-      // 4. Contrast: Singapore uses generateFiscalYearEnds (which accounts for refDate)
+      // 4. Singapore
       const sgVintage = calculateStatutoryDeadlines({
         jurisdiction: 'singapore',
         incorporationDate: '2015-01-01',
         fiscalYearEnd: '12-31',
         referenceDate: '2026-02-15',
       }).find((d) => d.id === 'sg-acra-annual-return')!;
-      // Singapore is dynamic and generates recent FYE cycles:
-      // In Feb 2026, the 2024 FYE return (due 2025-07-31) is active and overdue (-199 days),
-      // whereas UAE/HK/Cayman are stuck in 2018/2021 (>1800 days ago)!
+      // In Feb 2026, the 2024 FYE return (due 2025-07-31) is active and overdue (-199 days).
       expect(sgVintage.deadlineDate).toBe('2025-07-31');
       expect(sgVintage.daysRemaining).toBe(-199);
       expect(sgVintage.status).toBe('overdue');

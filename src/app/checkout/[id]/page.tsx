@@ -139,7 +139,7 @@ export default function CheckoutWizard({ params }: { params: Promise<{ id: strin
 
   const tierOptions = [
     { value: 'basic', name: 'Self UBO (Basic)', price: '$1,500', badge: null, note: 'You are the registered director & shareholder. Includes full incorporation filing and registry fees.' },
-    { value: 'standard', name: 'Nominee UBO (Privacy tier)', price: '$3,500', badge: 'Recommended', note: 'Maximum privacy. GCCStartup acts as the registered nominee. Includes 1 bank account introduction.' },
+    { value: 'standard', name: 'Nominee Director', price: '$3,500', badge: 'Recommended', note: 'You remain the beneficial owner. A nominee director provides privacy on the public registry; banks and authorities still see you as the owner. Includes 1 bank account introduction (the bank decides).' },
   ];
 
   const nameFields = [
@@ -320,7 +320,7 @@ export default function CheckoutWizard({ params }: { params: Promise<{ id: strin
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
                 <div>
-                  <strong>{formData.tier === 'basic' ? 'Basic package' : 'Nominee UBO package'}</strong>
+                  <strong>{formData.tier === 'basic' ? 'Basic package' : 'Nominee Director package'}</strong>
                   <p className="admin-form-note" style={{ margin: 0 }}>Formation + government registry fees</p>
                 </div>
                 <strong>$ {tierPrice}</strong>
@@ -333,7 +333,7 @@ export default function CheckoutWizard({ params }: { params: Promise<{ id: strin
 
             <div className="admin-callout">
               <CheckCircle size={20} weight="duotone" style={{ color: 'var(--orange)', flexShrink: 0 }} />
-              <span>No immediate KYC required. You can upload your passport securely from your dashboard after payment is confirmed.</span>
+              <span>Identity checks apply to every package. You can upload your passport from your dashboard after payment; filing does not start until the required documents are accepted.</span>
             </div>
           </div>
         )}

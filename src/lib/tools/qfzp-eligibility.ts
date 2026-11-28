@@ -31,7 +31,7 @@ export interface QFZPEvaluationResult {
 }
 
 /**
- * Evaluates whether a free zone company is likely eligible for 0% corporate tax as a QFZP.
+ * Screens whether a free zone company may qualify for 0% on qualifying income as a QFZP (two inputs only; unverified).
  * Qualifying activities: Tech, Trading, and Holding (HQ/Holding services).
  * Requires adequate substance (e.g. physical/flexi office lease in UAE Free Zone).
  */
@@ -44,10 +44,10 @@ export function evaluateQFZPEligibility(input: QFZPEvaluationInput): QFZPEvaluat
   return {
     isLikelyEligible,
     headline: isLikelyEligible
-      ? 'High Likelihood: Eligible for 0% UAE Corporate Tax'
-      : 'Standard 9% Rate Applies / Non-Qualifying Activity',
+      ? 'May Qualify for 0% on Qualifying Income'
+      : 'Standard 9% Rate Likely Applies',
     description: isLikelyEligible
-      ? 'Your business model meets the Qualifying Free Zone Person (QFZP) criteria: Qualifying activity and adequate UAE economic substance.'
-      : 'Activities involving direct mainland UAE consumer trade or lacking registered substance are taxed at the standard 9% UAE corporate tax rate (first AED 375k profit still 0%).',
+      ? 'Your answers meet two Qualifying Free Zone Person (QFZP) screening points: activity and UAE substance. Other conditions apply and are not checked here. The 0% rate covers qualifying income only.'
+      : 'Activities involving direct mainland UAE consumer trade or lacking registered substance are generally taxed at the standard 9% UAE corporate tax rate on profit above AED 375,000.',
   };
 }

@@ -45,7 +45,7 @@ export function checkAvailability(name: string): CheckResult {
     checkable: true,
     isAvailable: true,
     score: 92,
-    reason: `"${trimmed}" meets standard UAE & international naming guidelines and does not conflict with major registered trademarks.`,
+    reason: `No restricted words found in "${trimmed}". This basic check does not search company or trademark registers; the registry decides.`,
     alternatives: ['FZ-LLC', 'Holdings', 'Limited'].map((s) => `${trimmed} ${s}`),
   };
 }

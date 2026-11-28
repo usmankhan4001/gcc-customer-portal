@@ -149,8 +149,8 @@ export default function ComplianceTimeline({
       <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
         <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" weight="fill" />
         <div className="text-xs">
-          <span className="font-bold block text-sm">Company In Good Standing</span>
-          All statutory compliance obligations are on schedule. No imminent deadlines require immediate filing.
+          <span className="font-bold block text-sm">No deadlines flagged</span>
+          No dates are due soon on our estimate. This does not confirm that filings are up to date.
         </div>
       </div>
     );

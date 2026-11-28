@@ -27,7 +27,7 @@ export default function UBOPrivacyChecker() {
     <>
       <BannerHeader
         title="UBO Privacy & Registry Checker"
-        subtitle="Check whether your identity, address, and shareholding will be visible on public government registries."
+        subtitle="Check what a public registry would show. Banks and authorities always see the beneficial owner."
       />
 
       <main className={`wrap ${s.main}`}>
@@ -72,13 +72,13 @@ export default function UBOPrivacyChecker() {
                   <div className={s.cell}>
                     <span className={s.metricLabel}>Public online registry</span>
                     <strong>
-                      {result.publicRegistryLabel ?? (result.publicRegistry ? "Yes (publicly searchable)" : "No (confidential)")}
+                      {result.publicRegistryLabel}
                     </strong>
                   </div>
                   <div className={s.cell}>
-                    <span className={s.metricLabel}>UBO protection</span>
+                    <span className={s.metricLabel}>Who sees the beneficial owner</span>
                     <strong>
-                      {result.uboProtectionLabel ?? (result.uboConfidential ? "Protected" : "Disclosed online")}
+                      {result.uboProtectionLabel}
                     </strong>
                   </div>
                 </div>
@@ -86,9 +86,9 @@ export default function UBOPrivacyChecker() {
                 <p className={s.body}>{result.recommendation}</p>
 
                 <div className={s.cta}>
-                  <span className={s.muted}>Need nominee director or holding privacy?</span>
+                  <span className={s.muted}>A nominee director gives privacy on the public registry only. Banks and authorities still see you as the owner.</span>
                   <Link href="/services" className={s.link}>
-                    Explore nominee &amp; holding tier <ArrowRight size={16} />
+                    View packages <ArrowRight size={16} />
                   </Link>
                 </div>
               </div>

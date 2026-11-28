@@ -41,7 +41,7 @@ export const UBO_JURISDICTION_PROFILES: Record<UboJurisdictionKey, UboJurisdicti
     crsReporting: true,
     uboConfidential: true,
     recommendation:
-      'UAE maintains high privacy: Shareholder and UBO registries are private and not accessible to the general public.',
+      'UAE shareholder and beneficial owner registers are not open to the general public. Authorities and banks still see the beneficial owner.',
   },
   bvi: {
     key: 'bvi',
@@ -52,7 +52,7 @@ export const UBO_JURISDICTION_PROFILES: Record<UboJurisdictionKey, UboJurisdicti
     crsReporting: true,
     uboConfidential: true,
     recommendation:
-      'Complete public anonymity. Director & UBO registers are held securely by registered agents and closed to public inspection.',
+      'Beneficial owner registers are not open to general public inspection. Registered agents, authorities and banks still see the beneficial owner.',
   },
   uk: {
     key: 'uk',
@@ -63,7 +63,7 @@ export const UBO_JURISDICTION_PROFILES: Record<UboJurisdictionKey, UboJurisdicti
     crsReporting: true,
     uboConfidential: false,
     recommendation:
-      'High Public Exposure: Persons of Significant Control (PSC) including full name, birth month, and home nationality are published publicly online.',
+      'High public exposure: details of Persons with Significant Control, including name, birth month and nationality, are published online.',
   },
   us: {
     key: 'us',
@@ -74,7 +74,7 @@ export const UBO_JURISDICTION_PROFILES: Record<UboJurisdictionKey, UboJurisdicti
     crsReporting: false,
     uboConfidential: true,
     recommendation:
-      'No public shareholder listing in Wyoming/Delaware; Corporate Transparency Act (CTA) FinCEN filing required internally.',
+      'No public shareholder listing in Wyoming or Delaware. Federal beneficial ownership reporting rules have changed recently, so confirm what applies. Banks still identify the beneficial owner.',
   },
 };
 
@@ -104,7 +104,7 @@ export function classifyExposure(score: number): {
   const low = isLowExposure(score);
   return {
     level: low ? 'low' : 'high',
-    label: low ? 'Low Exposure (Private)' : 'High Public Exposure',
+    label: low ? 'Low Public Exposure' : 'High Public Exposure',
     isLow: low,
   };
 }
@@ -113,14 +113,14 @@ export function classifyExposure(score: number): {
  * Returns formatted tile label for public online registry status.
  */
 export function getPublicRegistryLabel(publicRegistry: boolean): string {
-  return publicRegistry ? 'YES (Publicly Searchable)' : 'NO (Confidential)';
+  return publicRegistry ? 'YES (Publicly Searchable)' : 'NO (Not Public)';
 }
 
 /**
- * Returns formatted tile label for UBO protection status.
+ * Returns formatted tile label for who can see the beneficial owner.
  */
 export function getUboProtectionLabel(uboConfidential: boolean): string {
-  return uboConfidential ? 'Protected' : 'Disclosed Online';
+  return uboConfidential ? 'Banks and authorities only' : 'Published Online';
 }
 
 /**

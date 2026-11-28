@@ -98,20 +98,18 @@ npm run test:routes
 
 ---
 
-## 🧰 The 10 Interactive Lead-Gen Tools
+## 🧰 The 8 Interactive Lead-Gen Tools
 
-The portal includes 10 standalone customer conversion tools under [`/tools`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools):
+The portal includes 8 resource tools under [`/tools`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools):
 
-1. **Tax Arbitrage Calculator** ([`/tools/tax-calculator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/tax-calculator)) — Global corporate & personal income tax savings modeler.
-2. **Banking Odds Calculator** ([`/tools/banking-odds`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/banking-odds)) — Predicts approval likelihood for UAE/HK corporate accounts.
-3. **Jurisdiction Fit Quiz** ([`/tools/jurisdiction-quiz`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/jurisdiction-quiz)) — Multi-branch recommendation engine.
-4. **Company Name Checker** ([`/tools/name-checker`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/name-checker)) — Validates commercial registry naming conventions.
-5. **Mutual NDA Generator** ([`/tools/generate-nda`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/generate-nda)) — Bilateral NDA generator with instant PDF download.
-6. **Corporate Invoice Generator** ([`/tools/invoice-generator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/invoice-generator)) — Multi-currency compliant invoice builder.
-7. **QFZP 0% Tax Evaluator** ([`/tools/qfzp-eligibility`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/qfzp-eligibility)) — UAE Qualifying Free Zone Person tax test.
-8. **UBO Privacy Scorer** ([`/tools/ubo-privacy`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/ubo-privacy)) — Beneficial ownership public registry privacy assessor.
-9. **VAT Assessment Scorer** ([`/tools/vat-scorer`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/vat-scorer)) — Evaluates mandatory vs. voluntary VAT thresholds.
-10. **Residence Visa Estimator** ([`/tools/visa-estimator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/visa-estimator)) — Calculates investor visa quotas and timeline.
+1. **Tax Arbitrage Calculator** ([`/tools/tax-calculator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/tax-calculator)) — Illustrative tax comparison with stated assumptions.
+2. **Jurisdiction Fit Quiz** ([`/tools/jurisdiction-quiz`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/jurisdiction-quiz)) — Multi-branch recommendation engine.
+3. **Company Name Checker** ([`/tools/name-checker`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/name-checker)) — Validates commercial registry naming conventions.
+4. **Corporate Invoice Generator** ([`/tools/invoice-generator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/invoice-generator)) — Multi-currency invoice builder.
+5. **QFZP Screening Check** ([`/tools/qfzp-eligibility`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/qfzp-eligibility)) — UAE Qualifying Free Zone Person tax test.
+6. **UBO Privacy Scorer** ([`/tools/ubo-privacy`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/ubo-privacy)) — Beneficial ownership public registry privacy assessor.
+7. **VAT Assessment Scorer** ([`/tools/vat-scorer`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/vat-scorer)) — Evaluates mandatory vs. voluntary VAT thresholds.
+8. **Residence Visa Estimator** ([`/tools/visa-estimator`](file:///D:/GCC%20Startup/Customer%20Portal/src/app/tools/visa-estimator)) — Calculates investor visa quotas and timeline.
 
 ---
 

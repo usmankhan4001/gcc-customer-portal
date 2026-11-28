@@ -22,7 +22,7 @@ export default function JurisdictionDetails({ params }: { params: Promise<{ id: 
           <CountryFlag country={data.flagCode} size="xl" />
           <div style={{ display: 'grid', gap: 'var(--space-2)', justifyItems: 'start' }}>
             <h2 style={{ margin: 0, fontSize: 22 }}>{data.name}</h2>
-            <span className="badge badge-accent">{data.tax}</span>
+            <span className="badge badge-accent" style={{ whiteSpace: 'normal' }}>{data.tax}</span>
           </div>
         </div>
         <p style={{ margin: 0 }}>{data.description}</p>
@@ -41,6 +41,7 @@ export default function JurisdictionDetails({ params }: { params: Promise<{ id: 
           <Clock size={20} weight="duotone" style={{ color: 'var(--text-tertiary)' }} />
           <p className="admin-form-note">Timeline</p>
           <strong style={{ fontSize: 18 }}>{data.timeline}</strong>
+          <p className="admin-form-note">Indicative. Depends on your documents, identity checks and the registry.</p>
         </div>
       </div>
 

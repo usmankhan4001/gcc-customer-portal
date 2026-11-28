@@ -10,8 +10,6 @@ import {
 
 export const SOURCE_TOOLS = [
   'tax_calculator',
-  'banking_odds',
-  'nda_generator',
   'jurisdiction_quiz',
   'vat_scorer',
   'ubo_privacy',
@@ -107,7 +105,7 @@ export const captureRequestSchema = z
 export type CaptureRequestInput = z.infer<typeof captureRequestSchema>;
 
 /**
- * Extracts and maps persona classification signals for each of the 10 micro-tools.
+ * Extracts and maps persona classification signals for each micro-tool.
  */
 export function buildToolPersonaSignals(
   tool: SourceTool,
@@ -133,25 +131,6 @@ export function buildToolPersonaSignals(
         revenueBand: bandFromAnnualProfit(Number.isFinite(profitNum) ? profitNum : null),
         primaryInterestJurisdiction: targetJur,
         trackType: 'gulf',
-      };
-    }
-
-    case 'banking_odds': {
-      const rawTurnover = input.turnover;
-      const turnoverNum = typeof rawTurnover === 'number' ? rawTurnover : Number(rawTurnover);
-      const industry = typeof input.industry === 'string' ? input.industry : undefined;
-      return {
-        revenueBand: bandFromAnnualProfit(Number.isFinite(turnoverNum) ? turnoverNum : null),
-        industryRiskTier: industryRiskTier(industry),
-        primaryInterestJurisdiction: 'uae',
-      };
-    }
-
-    case 'nda_generator': {
-      const choice = String(input.jurisdictionChoice ?? '').toLowerCase();
-      const jur: Jurisdiction = choice.includes('singapore') ? 'singapore' : 'uae';
-      return {
-        primaryInterestJurisdiction: jur,
       };
     }
 

@@ -37,6 +37,10 @@ describe('lead-capture: schema validation (AC1)', () => {
     expect(invalid.success).toBe(false);
   });
 
+  it.each(['banking_odds', 'nda_generator'])('rejects the removed tool %s', (tool) => {
+    expect(captureRequestSchema.safeParse({ source_tool: tool, email: 'founder@example.com' }).success).toBe(false);
+  });
+
   it('accepts valid email with no phone', () => {
     const res = captureRequestSchema.safeParse({
       source_tool: 'tax_calculator',
@@ -55,7 +59,7 @@ describe('lead-capture: schema validation (AC1)', () => {
 
   it('accepts both email and phone provided together', () => {
     const res = captureRequestSchema.safeParse({
-      source_tool: 'banking_odds',
+      source_tool: 'qfzp_eligibility',
       email: 'cxo@holding.com',
       whatsapp_number: '+971559876543',
     });
@@ -143,7 +147,7 @@ describe('lead-capture: consent storage (AC4)', () => {
   });
 });
 
-describe('lead-capture: tool to persona signal mappings for all 10 tools (AC2)', () => {
+describe('lead-capture: tool to persona signal mappings for every tool (AC2)', () => {
   interface TestCase {
     tool: SourceTool;
     input: Record<string, unknown>;
@@ -159,22 +163,6 @@ describe('lead-capture: tool to persona signal mappings for all 10 tools (AC2)',
         revenueBand: '150k_500k',
         primaryInterestJurisdiction: 'uae',
         trackType: 'gulf',
-      },
-    },
-    {
-      tool: 'banking_odds',
-      input: { turnover: 600000, industry: 'crypto' },
-      expected: {
-        revenueBand: 'over_500k',
-        industryRiskTier: 'high',
-        primaryInterestJurisdiction: 'uae',
-      },
-    },
-    {
-      tool: 'nda_generator',
-      input: { yourCompany: 'Acme LLC', otherParty: 'Beta Inc', jurisdictionChoice: 'Singapore Law' },
-      expected: {
-        primaryInterestJurisdiction: 'singapore',
       },
     },
     {

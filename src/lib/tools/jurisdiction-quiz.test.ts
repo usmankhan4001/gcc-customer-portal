@@ -28,7 +28,7 @@ describe('mapQuizResponse (AC4, AC5)', () => {
         name: 'Ireland',
         matchScore: 85,
         whyFit: 'easier banking access',
-        corporateTaxRate: '12.5%',
+        corporateTaxRate: '12.5% on trading income',
         timelineDays: '~3 days',
         serviceHref: '/services',
       },

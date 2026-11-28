@@ -25,18 +25,18 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
 
         if (result.exposureLevel === 'low') {
           // Low exposure must have private/confidential registry and protected UBO
-          expect(result.exposureLabel).toBe('Low Exposure (Private)');
+          expect(result.exposureLabel).toBe('Low Public Exposure');
           expect(result.publicRegistry).toBe(false);
-          expect(result.publicRegistryLabel).toBe('NO (Confidential)');
+          expect(result.publicRegistryLabel).toBe('NO (Not Public)');
           expect(result.uboConfidential).toBe(true);
-          expect(result.uboProtectionLabel).toBe('Protected');
+          expect(result.uboProtectionLabel).toBe('Banks and authorities only');
         } else {
           // High exposure must not have both private registry and protected UBO
           expect(result.exposureLabel).toBe('High Public Exposure');
           expect(result.publicRegistry).toBe(true);
           expect(result.publicRegistryLabel).toBe('YES (Publicly Searchable)');
           expect(result.uboConfidential).toBe(false);
-          expect(result.uboProtectionLabel).toBe('Disclosed Online');
+          expect(result.uboProtectionLabel).toBe('Published Online');
         }
       }
     );
@@ -54,16 +54,16 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
 
   // AC2: US case (score 40) is classified consistently with its tiles
   describe('US case (score 40) classified consistently with its tiles (AC2)', () => {
-    it('evaluates US (score 40) as Low Exposure (Private) matching its confidential tiles', () => {
+    it('evaluates US (score 40) as Low Public Exposure matching its confidential tiles', () => {
       const usResult = checkExposure('us');
 
       expect(usResult.exposureScore).toBe(40);
       expect(usResult.exposureLevel).toBe('low');
-      expect(usResult.exposureLabel).toBe('Low Exposure (Private)');
+      expect(usResult.exposureLabel).toBe('Low Public Exposure');
       expect(usResult.publicRegistry).toBe(false);
-      expect(usResult.publicRegistryLabel).toBe('NO (Confidential)');
+      expect(usResult.publicRegistryLabel).toBe('NO (Not Public)');
       expect(usResult.uboConfidential).toBe(true);
-      expect(usResult.uboProtectionLabel).toBe('Protected');
+      expect(usResult.uboProtectionLabel).toBe('Banks and authorities only');
       expect(usResult.crsReporting).toBe(false);
     });
 
@@ -72,7 +72,7 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
       expect(isLowExposure(UBO_EXPOSURE_THRESHOLD)).toBe(true);
       const classification = classifyExposure(40);
       expect(classification.level).toBe('low');
-      expect(classification.label).toBe('Low Exposure (Private)');
+      expect(classification.label).toBe('Low Public Exposure');
       expect(classification.isLow).toBe(true);
     });
   });
@@ -80,11 +80,11 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
   // AC5: Boundary and table-driven test cases (at least 8 cases)
   describe('Table-driven score boundary and classification checks (AC5)', () => {
     it.each([
-      [0, 'low', 'Low Exposure (Private)', true],
-      [15, 'low', 'Low Exposure (Private)', true],
-      [20, 'low', 'Low Exposure (Private)', true],
-      [39, 'low', 'Low Exposure (Private)', true],
-      [40, 'low', 'Low Exposure (Private)', true],
+      [0, 'low', 'Low Public Exposure', true],
+      [15, 'low', 'Low Public Exposure', true],
+      [20, 'low', 'Low Public Exposure', true],
+      [39, 'low', 'Low Public Exposure', true],
+      [40, 'low', 'Low Public Exposure', true],
       [41, 'high', 'High Public Exposure', false],
       [50, 'high', 'High Public Exposure', false],
       [95, 'high', 'High Public Exposure', false],
@@ -104,7 +104,7 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
       expect(res.jurisdiction).toBe('UAE Free Zone');
       expect(res.exposureScore).toBe(20);
       expect(res.exposureLevel).toBe('low');
-      expect(res.exposureLabel).toBe('Low Exposure (Private)');
+      expect(res.exposureLabel).toBe('Low Public Exposure');
     });
 
     it.each([
@@ -147,9 +147,9 @@ describe('UBO Privacy Checker Pure Logic (Spec 010)', () => {
 
     it('verifies helper tile label formatters', () => {
       expect(getPublicRegistryLabel(true)).toBe('YES (Publicly Searchable)');
-      expect(getPublicRegistryLabel(false)).toBe('NO (Confidential)');
-      expect(getUboProtectionLabel(true)).toBe('Protected');
-      expect(getUboProtectionLabel(false)).toBe('Disclosed Online');
+      expect(getPublicRegistryLabel(false)).toBe('NO (Not Public)');
+      expect(getUboProtectionLabel(true)).toBe('Banks and authorities only');
+      expect(getUboProtectionLabel(false)).toBe('Published Online');
     });
   });
 });

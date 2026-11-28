@@ -4,7 +4,6 @@ import { desc, eq, ne, and, or, isNull, gte, lte } from 'drizzle-orm';
 import { PageHeader } from '@/components/admin/PageHeader';
 import s from '@/components/portal/dash.module.css';
 import PipelineStepTracker from '@/components/portal/PipelineStepTracker';
-import ComplianceSnapshot from '@/components/portal/ComplianceSnapshot';
 import PromoBanner from '@/components/portal/PromoBanner';
 import EmptyState from '@/components/portal/EmptyState';
 import CopyButton from '@/components/portal/CopyButton';
@@ -16,13 +15,9 @@ import { buildChecklist, nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
 import {
-  Calculator,
-  MagnifyingGlass,
   Buildings,
   FolderOpen,
-  Bank,
   CalendarCheck,
-  Users as UsersIcon,
   SquaresFour,
   Bell,
   FileText,
@@ -36,15 +31,9 @@ import {
 } from '@phosphor-icons/react/dist/ssr';
 
 const QUICK_SERVICES = [
-  { title: 'Tax calculator', href: '/tools/tax-calculator', Icon: Calculator },
-  { title: 'Name checker', href: '/tools/name-checker', Icon: MagnifyingGlass },
   { title: 'Start a company', href: '/services', Icon: Buildings },
   { title: 'Vault', href: '/vault', Icon: FolderOpen },
-  { title: 'Banking odds', href: '/tools/banking-odds', Icon: Bank },
-  { title: 'Compliance', href: '/tools/compliance-calendar', Icon: CalendarCheck },
-  { title: 'Visa costs', href: '/tools/visa-estimator', Icon: UsersIcon },
-  { title: 'Invoice generator', href: '/tools/invoice-generator', Icon: FileText },
-  { title: 'More tools', href: '/tools', Icon: SquaresFour },
+  { title: 'Resources', href: '/tools', Icon: SquaresFour },
 ];
 
 function healthStatus(company: typeof companies.$inferSelect | undefined): { label: string; badge: string } {
@@ -268,7 +257,7 @@ export default async function DashboardPage() {
               <div className={s.actions}>
                 <Link href={`/api/companies/good-standing?companyId=${activeCompany.id}`} className="btn">
                   <SealCheck size={18} />
-                  Download good standing letter
+                  Download status summary
                 </Link>
               </div>
             </>
@@ -491,15 +480,6 @@ export default async function DashboardPage() {
             </div>
           )}
         </section>
-
-        {/* Compliance */}
-        {activeCompany && (
-          <ComplianceSnapshot
-            jurisdiction={activeCompany.jurisdiction}
-            annualRevenueEstimate={activeCompany.annual_revenue_estimate}
-            fiscalYearEnd={activeCompany.fiscal_year_end}
-          />
-        )}
 
         {/* Notifications */}
         <section className="card">

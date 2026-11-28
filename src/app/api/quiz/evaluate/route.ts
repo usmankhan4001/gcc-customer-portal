@@ -27,13 +27,13 @@ export async function POST(request: Request) {
         let score = 50;
         const reasons: string[] = [];
 
-        if (goal === 'tax_optimization' && (attrs.taxRate.startsWith('0') )) {
+        if (goal === 'tax_optimization' && attrs.zeroRateRoute) {
           score += 20;
-          reasons.push(`${attrs.taxRate} tax rate`);
+          reasons.push(`tax: ${attrs.taxRate}`);
         }
         if (goal === 'banking_access' && attrs.bankingDifficulty === 'easy') {
           score += 20;
-          reasons.push('easier banking access');
+          reasons.push('bank account applications rated simpler (indicative; the bank decides)');
         }
         if (goal === 'relocation' && attrs.residencyPathway) {
           score += 20;
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
         }
         if (goal === 'privacy' && (id === 'bvi' || id === 'uae')) {
           score += 15;
-          reasons.push('strong privacy/nominee options');
+          reasons.push('nominee director option for public-registry privacy');
         }
 
         if (wants_relocation && attrs.residencyPathway) {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
         if (timeline === 'asap' && attrs.setupDays <= 20) {
           score += 15;
-          reasons.push(`fast setup (~${attrs.setupDays} days)`);
+          reasons.push(`shorter indicative setup (~${attrs.setupDays} days)`);
         } else if (timeline === 'no_rush') {
           score += 2;
         }
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
           jurisdiction: id,
           name: attrs.name,
           score,
-          rationale: reasons.length ? reasons.join(', ') : `${attrs.taxRate} tax, ~${attrs.setupDays} day setup`,
+          rationale: reasons.length ? reasons.join(', ') : `tax: ${attrs.taxRate}; indicative setup ~${attrs.setupDays} days`,
         };
       }
     );
