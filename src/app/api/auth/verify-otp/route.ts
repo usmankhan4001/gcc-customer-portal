@@ -1,17 +1,11 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { otpCodes, users } from '@/lib/db/schema';
-import { generateToken, hashToken } from '@/lib/auth';
+import { users } from '@/lib/db/schema';
+import { generateToken } from '@/lib/auth';
 import { isStaff } from '@/lib/staff/roles';
-import { devOtpAllowed } from '@/lib/auth-policy';
-
-const MAX_OTP_ATTEMPTS = 5;
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/[^\d+]/g, '');
-}
+import { consumeOtp, normalizePhone } from '@/lib/otp';
 
 export async function POST(request: Request) {
   try {
@@ -29,57 +23,15 @@ export async function POST(request: Request) {
     }
 
     const whatsappNumber = normalizePhone(phone);
-    const cleanOtp = otp.trim();
-    const otpHash = hashToken(cleanOtp);
+    const result = await consumeOtp(whatsappNumber, otp.trim());
 
-    let isValid = false;
-
-    // Check DB for the latest valid OTP for this number
-    try {
-      const [candidate] = await db
-        .select()
-        .from(otpCodes)
-        .where(
-          and(
-            eq(otpCodes.whatsapp_number, whatsappNumber),
-            eq(otpCodes.consumed, false),
-            gt(otpCodes.expires_at, new Date())
-          )
-        )
-        .orderBy(desc(otpCodes.created_at))
-        .limit(1);
-
-      if (candidate && candidate.attempts >= MAX_OTP_ATTEMPTS) {
-        return NextResponse.json(
-          { success: false, error: 'Too many incorrect attempts. Please request a new code.' },
-          { status: 429 }
-        );
-      }
-
-      if (candidate && candidate.otp_hash === otpHash) {
-        // Atomic consume: of two concurrent correct submissions only one flips consumed false -> true.
-        const [claimed] = await db
-          .update(otpCodes)
-          .set({ consumed: true })
-          .where(and(eq(otpCodes.id, candidate.id), eq(otpCodes.consumed, false)))
-          .returning({ id: otpCodes.id });
-        isValid = Boolean(claimed);
-      } else if (candidate) {
-        await db
-          .update(otpCodes)
-          .set({ attempts: sql`${otpCodes.attempts} + 1` })
-          .where(eq(otpCodes.id, candidate.id));
-      }
-    } catch (dbErr) {
-      console.error('[Auth] DB lookup for OTP failed:', dbErr);
+    if (result === 'locked') {
+      return NextResponse.json(
+        { success: false, error: 'Too many incorrect attempts. Please request a new code.' },
+        { status: 429 }
+      );
     }
-
-    // Fixed dev code 123456, never in production.
-    if (!isValid && devOtpAllowed() && cleanOtp === '123456') {
-      isValid = true;
-    }
-
-    if (!isValid) {
+    if (result !== 'ok') {
       return NextResponse.json({ success: false, error: 'Invalid or expired OTP' }, { status: 400 });
     }
 

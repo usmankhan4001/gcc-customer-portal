@@ -4,6 +4,8 @@
  * the exact item it is about.
  */
 
+import { confirmationMessage } from '@/lib/orders/confirmation';
+
 export type Channel = 'email' | 'whatsapp' | 'in_portal';
 
 export interface ClientMessage {
@@ -25,14 +27,14 @@ interface CompanyRef {
 const dash = (companyId: string, tab = '') => `/dashboard?company=${companyId}${tab ? `#${tab}` : ''}`;
 
 /** Stage change -> the message for it. Every stage gets at least the in-portal update (the tracker moves). */
-export function stageMessage(to: string, company: CompanyRef, movedAt: Date): ClientMessage | null {
+export function stageMessage(to: string, company: CompanyRef, movedAt: Date, timeline?: string | null): ClientMessage | null {
   const key = (suffix: string) => `stage:${company.id}:${suffix}:${movedAt.getTime()}`;
   const n = company.name;
   switch (to) {
     case 'order_confirmed':
       return {
         title: 'Payment received',
-        message: `Thank you. We have received your payment for ${n}. Your next step is to upload your documents and give us three name options.`,
+        message: confirmationMessage(n, timeline),
         type: 'success',
         category: 'payment',
         link: dash(company.id),

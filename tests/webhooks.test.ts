@@ -5,8 +5,9 @@ import { auditEvents, companies, notifications, orders, processedWebhookEvents, 
 import { extractKYCReference, phoneVariants } from '@/lib/kyc-reference';
 
 // Recording drizzle-style stub. Every query is logged in `ops`; `handler` decides what it returns.
-type Op = { kind: string; table?: unknown; values?: Record<string, unknown>; where?: unknown };
+type Op = { kind: string; table?: unknown; values?: Record<string, unknown>; where?: unknown; inTx?: boolean };
 let ops: Op[] = [];
+let inTx = false;
 let handler: (op: Op) => unknown[] = () => [];
 
 function chain(kind: string, table?: unknown) {
@@ -19,6 +20,7 @@ function chain(kind: string, table?: unknown) {
   for (const m of ['orderBy', 'groupBy', 'limit', 'returning', 'onConflictDoNothing']) c[m] = () => c;
   c.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => {
     ops.push(op);
+    op.inTx = inTx;
     try {
       return resolve(handler(op));
     } catch (e) {
@@ -28,14 +30,23 @@ function chain(kind: string, table?: unknown) {
   return c;
 }
 
-vi.mock('@/lib/db', () => ({
-  db: {
+vi.mock('@/lib/db', () => {
+  const db = {
     select: () => chain('select'),
     insert: (t: unknown) => chain('insert', t),
     update: (t: unknown) => chain('update', t),
     delete: (t: unknown) => chain('delete', t),
-  },
-}));
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      inTx = true;
+      try {
+        return await fn(db);
+      } finally {
+        inTx = false;
+      }
+    },
+  };
+  return { db };
+});
 vi.mock('stripe', () => ({
   default: class {
     webhooks = { constructEvent: (body: string) => JSON.parse(body) };
@@ -124,6 +135,14 @@ describe('Stripe webhook', () => {
     expect(sendWhatsAppMessage).not.toHaveBeenCalled(); // the requirements list email and in-portal for payment
   });
 
+  it('writes the payment, the application, its log and the notification in one transaction', async () => {
+    handler = paidHandler();
+    await post(event('checkout.session.completed'));
+    const writes = [orders, companies, auditEvents].flatMap((t) => [...only('update', t), ...only('insert', t)]);
+    expect(writes).toHaveLength(4);
+    expect([...writes, ...only('insert', notifications)].every((o) => o.inTx)).toBe(true);
+  });
+
   it('records the message once: a repeat of the same event sends nothing more', async () => {
     handler = paidHandler((op) => (op.kind === 'insert' && op.table === notifications ? [] : undefined)); // dedupe key already used
     const res = await post(event('checkout.session.completed'));
@@ -156,6 +175,7 @@ describe('Stripe webhook', () => {
     const [orderUpdate] = only('update', orders);
     expect(orderUpdate.values?.payment_status).toBe('failed');
     expect(render(orderUpdate).params).toContain('paid'); // never overwrites a paid order
+    expect(render(orderUpdate).params).toContain('cs_1'); // only the order's current checkout can fail it
     expect(sendWhatsAppMessage).not.toHaveBeenCalled();
   });
 });
