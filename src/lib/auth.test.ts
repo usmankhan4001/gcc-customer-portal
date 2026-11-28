@@ -11,7 +11,8 @@ import {
 describe('JWT', () => {
   it('round-trips a payload', async () => {
     const token = await generateToken({ userId: 'u1', email: 'a@b.co', role: 'admin' });
-    expect(await verifyToken(token)).toEqual({ userId: 'u1', email: 'a@b.co', role: 'admin' });
+    // Two-factor is only true when sign-in says so.
+    expect(await verifyToken(token)).toEqual({ userId: 'u1', email: 'a@b.co', role: 'admin', mfa: false, loginAt: expect.any(Number) });
   });
 
   it('rejects tampered and garbage tokens', async () => {

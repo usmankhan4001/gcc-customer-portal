@@ -2,18 +2,27 @@ import { SignJWT, jwtVerify } from 'jose';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 
 import { getJwtSecret } from '@/lib/jwt-secret';
+import { isStaff } from '@/lib/staff/roles';
+import { staffExpiry } from '@/lib/staff/timeout';
 
 export interface TokenPayload {
   userId: string;
   email: string;
   role: string;
+  /** Staff only: the authenticator code was checked for this session. */
+  mfa?: boolean;
+  /** Staff only: when the person signed in (epoch seconds). Caps how long activity can extend the session. */
+  loginAt?: number;
 }
 
 export async function generateToken(payload: TokenPayload): Promise<string> {
-  return new SignJWT(payload as unknown as Record<string, unknown>)
+  const now = Math.floor(Date.now() / 1000);
+  const staff = isStaff(payload.role);
+  const claims = staff ? { ...payload, loginAt: now } : payload;
+  return new SignJWT(claims as unknown as Record<string, unknown>)
     .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('7d')
+    .setIssuedAt(now)
+    .setExpirationTime(staff ? staffExpiry(now, now) : '7d')
     .setSubject(payload.userId)
     .sign(getJwtSecret());
 }
@@ -28,6 +37,8 @@ export async function verifyToken(
       userId: payload.sub as string,
       email: payload.email as string,
       role: payload.role as string,
+      mfa: payload.mfa === true,
+      loginAt: typeof payload.loginAt === 'number' ? payload.loginAt : undefined,
     };
   } catch {
     return null;

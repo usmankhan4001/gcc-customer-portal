@@ -25,11 +25,11 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
 
 /** Where each role lands after signing in. */
 export const ROLE_HOME: Record<StaffRole, string> = {
-  super_admin: '/admin',
+  super_admin: '/admin/dashboard',
   operations: '/admin/documents',
-  client_relations: '/admin/clients',
-  incorporation_va: '/admin',
-  marketing_va: '/admin',
+  client_relations: '/admin/companies',
+  incorporation_va: '/admin/dashboard',
+  marketing_va: '/admin/dashboard',
 };
 
 const LEGACY_ROLE: Record<string, StaffRole> = { admin: 'super_admin', staff: 'incorporation_va' };
@@ -49,12 +49,14 @@ export type Capability =
   | 'kyc.view' // passport and ID images, view only
   | 'documents.review' // request, accept and reject
   | 'stage.change' // everything up to Filed with registry
+  | 'bank.confirm' // Operations checks before a bank application goes to the provider
   | 'stage.incorporate' // mark Incorporated
   | 'stage.deliver' // mark Documents delivered
   | 'stage.cancel' // Cancelled and Refunded
   | 'audit.view'
   | 'staff.manage'
   | 'prices.edit'
+  | 'requirements.edit' // jurisdiction data and document requirements
   | 'system.view'
   | 'reports.view'
   | 'website.manage'
@@ -77,12 +79,14 @@ const MATRIX: Record<Capability, Partial<Record<StaffRole, Scope>>> = {
   'kyc.view': ALL_CLIENTS,
   'documents.review': ALL_CLIENTS,
   'stage.change': ALL_CLIENTS,
+  'bank.confirm': { super_admin: 'all', operations: 'all' },
   'stage.incorporate': { super_admin: 'all', operations: 'all', incorporation_va: 'assigned' },
   'stage.deliver': { super_admin: 'all', operations: 'all', incorporation_va: 'assigned' },
   'stage.cancel': { super_admin: 'all' },
   'audit.view': { super_admin: 'all', operations: 'all' },
   'staff.manage': { super_admin: 'all' },
   'prices.edit': { super_admin: 'all' },
+  'requirements.edit': { super_admin: 'all', operations: 'all' },
   'system.view': { super_admin: 'all' },
   'reports.view': { super_admin: 'all', client_relations: 'all', marketing_va: 'all' },
   'website.manage': { super_admin: 'all', marketing_va: 'all' },

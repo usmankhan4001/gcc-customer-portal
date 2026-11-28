@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can, ROLE_LABEL, toStaffRole } from '@/lib/staff/roles';
 import { auditFor } from '@/lib/staff/queries';
 import { formatDateTime } from '@/lib/staff/ui';
@@ -12,8 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The audit log: who did what, to which item, and when. Append-only; this page only reads it. */
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ company?: string }> }) {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/audit');
+  const staff = await requireStaffPage('/admin/audit');
   if (!can(staff.dbRole, 'audit.view')) redirect('/admin/dashboard');
 
   const company = (await searchParams).company;

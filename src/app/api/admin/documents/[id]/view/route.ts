@@ -6,6 +6,7 @@ import { requireStaff } from '@/lib/staff/session';
 import { recordAudit } from '@/lib/staff/audit';
 import { canOnClient, type Capability } from '@/lib/staff/roles';
 import { getPresignedDownloadUrl } from '@/lib/r2';
+import { rateLimit } from '@/lib/rate-limit';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IDENTITY = new Set(['passport', 'proof_of_address']);
@@ -35,6 +36,11 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
+  // No bulk download: opening documents one after another by script runs into this.
+  if (!rateLimit(`doc-view:${staff.userId}`, 30, 10 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Too many documents opened. Try again in a few minutes.' }, { status: 429 });
+  }
+
   // Log first: if the log cannot be written, no link is issued.
   await db.transaction(async (tx) => {
     await recordAudit(tx, staff, {
@@ -47,6 +53,7 @@ export async function GET(_request: Request, { params }: Params) {
     await tx.insert(documentAccessLog).values({ document_id: id, accessed_by: staff.userId, action: 'viewed' });
   });
 
-  const url = await getPresignedDownloadUrl(doc.r2_key, 60);
+  // `inline` asks the browser to show the file rather than save it.
+  const url = await getPresignedDownloadUrl(doc.r2_key, 60, 'inline');
   return NextResponse.json({ url }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -9,8 +9,9 @@ import { AdminLayoutShell } from './AdminLayoutShell';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin');
+  // Unenrolled staff get the shell so they can reach the security page; every other page sends them there.
+  const staff = await requireStaff({ allowUnenrolled: true });
+  if (!staff) redirect('/staff/login?redirect=/admin');
   return (
     <AdminLayoutShell dbRole={staff.dbRole} person={{ name: staff.name ?? 'Staff', roleLabel: ROLE_LABEL[staff.role] }}>
       {children}

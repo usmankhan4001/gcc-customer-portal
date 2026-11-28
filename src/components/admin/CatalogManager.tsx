@@ -12,7 +12,7 @@ type Country = { id: string; name: string };
 const TIERS = [['tier_1_self', 'Client holds the shares'], ['tier_2_nominee', 'Nominee holds the shares'], ['tier_3_shelf', 'Ready-made company']] as const;
 
 /** Prices, packages, add-ons and the document checklist. Nothing is deleted: switch an item off. */
-export function CatalogManager({ countries, packages, addons, requirements }: { countries: Country[]; packages: PackageRow[]; addons: AddonRow[]; requirements: RequirementRow[] }) {
+export function CatalogManager({ countries, packages, addons, requirements, canEditPrices }: { countries: Country[]; packages: PackageRow[]; addons: AddonRow[]; requirements: RequirementRow[]; canEditPrices: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export function CatalogManager({ countries, packages, addons, requirements }: { 
         </select>
       </label>
 
+      {canEditPrices && (<>
       <h2>Packages</h2>
       <p>A package is only shown to clients when it is switched on and has a price. Prices are in US dollars.</p>
       {pkgs.map((p) => <PackageForm key={`${p.id}-${p.price}-${p.active}`} row={p} busy={busy === p.id} onSave={(d) => save(p.id, { action: 'package.update', id: p.id, ...d })} />)}
@@ -71,6 +72,8 @@ export function CatalogManager({ countries, packages, addons, requirements }: { 
           onSave={(d) => save('new-addon', { action: 'addon.create', ...d })}
         />
       </details>
+
+      </>)}
 
       <h2>Documents the client must provide</h2>
       <p>These drive the checklist on the client dashboard. A document set for one package replaces the all-packages document with the same code.</p>

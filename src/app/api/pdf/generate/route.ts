@@ -6,6 +6,7 @@ import { generateToolPDF, type PDFRow } from '@/lib/pdf';
 import { getPresignedDownloadUrl } from '@/lib/r2';
 import { sendToolResultEmail } from '@/lib/email';
 import { requireAdmin } from '@/lib/admin-auth';
+import { recordAudit } from '@/lib/staff/audit';
 
 interface GeneratePDFRequest {
   lead_id: string;
@@ -20,7 +21,8 @@ const DISCLAIMER =
 
 export async function POST(request: Request) {
   // Admin-only until a real user-facing flow exists (lead id alone is not proof of ownership).
-  if (!(await requireAdmin())) {
+  const admin = await requireAdmin();
+  if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
     });
 
     await db.update(leads).set({ pdf_r2_key: r2Key }).where(eq(leads.id, lead.id));
+    await recordAudit(db, admin, { action: 'lead.pdf_generated', entityType: 'lead', entityId: lead.id, details: { title, emailRequested: !!email_it } });
 
     const downloadUrl = await getPresignedDownloadUrl(r2Key, 60 * 60 * 24 * 7); // 7 days
 

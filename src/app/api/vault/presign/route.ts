@@ -7,6 +7,7 @@ import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { catalogDocumentRequirements, companies, documents, documentVersions } from '@/lib/db/schema';
 import { UPLOAD_MIME_TYPES } from '@/lib/catalog/checklist';
+import { recordAudit } from '@/lib/staff/audit';
 
 interface PresignRequest {
   category?: string;
@@ -112,7 +113,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               requirement
                 ? eq(documents.requirement_key, requirement.key)
                 : eq(documents.category, fileCategory),
-              eq(documents.status, 'active')
+              eq(documents.status, 'active'),
+              // A client upload never replaces a finished document staff delivered.
+              eq(documents.kind, 'client_upload')
             )
           )
           .limit(1)
@@ -137,22 +140,32 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       await db.update(documents).set({ status: 'superseded' }).where(eq(documents.id, existing.id));
     }
 
-    const [document] = await db
-      .insert(documents)
-      .values({
-        user_id: session.userId,
-        company_id: company?.id,
-        file_name,
-        r2_key: r2Key,
-        category: fileCategory,
-        requirement_key: requirement?.key,
-        mime_type,
-        file_size_bytes: file_size,
-        status: 'active',
-        expiry_date: expiry_date ? new Date(expiry_date) : undefined,
-        uploaded_by: session.userId,
-      })
-      .returning();
+    const document = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(documents)
+        .values({
+          user_id: session.userId,
+          company_id: company?.id,
+          file_name,
+          r2_key: r2Key,
+          category: fileCategory,
+          requirement_key: requirement?.key,
+          mime_type,
+          file_size_bytes: file_size,
+          status: 'active',
+          expiry_date: expiry_date ? new Date(expiry_date) : undefined,
+          uploaded_by: session.userId,
+        })
+        .returning();
+      await recordAudit(tx, { userId: session.userId, name: session.email || null, role: session.role }, {
+        action: 'document.uploaded',
+        entityType: 'document',
+        entityId: row.id,
+        companyId: company?.id,
+        details: { fileName: file_name, category: fileCategory, ...(existing ? { replaces: existing.id } : {}) },
+      });
+      return row;
+    });
 
     const command = new PutObjectCommand({
       Bucket: BUCKET_NAME,

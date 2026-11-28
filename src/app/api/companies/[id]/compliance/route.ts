@@ -7,6 +7,8 @@ import {
   calculateStatutoryDeadlines,
   getComplianceSummary,
 } from '@/lib/compliance/stateful-calendar';
+import { requireStaff } from '@/lib/staff/session';
+import { canOnClient } from '@/lib/staff/roles';
 
 export async function GET(
   request: NextRequest,
@@ -28,12 +30,13 @@ export async function GET(
     .where(eq(companies.id, id))
     .limit(1);
 
-  if (
-    !company ||
-    (company.user_id !== session.userId &&
-      session.role !== 'admin' &&
-      session.role !== 'super_admin')
-  ) {
+  // The owner, or staff who may see this client (checked against the database, not the cookie).
+  let allowed = company?.user_id === session.userId;
+  if (company && !allowed) {
+    const staff = await requireStaff();
+    allowed = !!staff && canOnClient(staff.dbRole, 'clients.view', staff.userId, company.assigned_to);
+  }
+  if (!company || !allowed) {
     return NextResponse.json({ error: 'Company not found' }, { status: 404 });
   }
 

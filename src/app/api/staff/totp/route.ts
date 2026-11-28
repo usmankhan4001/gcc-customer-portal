@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
@@ -6,6 +7,7 @@ import { requireStaff } from '@/lib/staff/session';
 import { recordAudit } from '@/lib/staff/audit';
 import { decryptSecret, encryptSecret, generateTotpSecret, otpauthUri, verifyTotp } from '@/lib/staff/totp';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { generateToken } from '@/lib/auth';
 
 /**
  * Two-factor setup for the signed-in staff member.
@@ -14,7 +16,8 @@ import { clientIp, rateLimit } from '@/lib/rate-limit';
  * After this, /api/auth/login asks for the 6-digit code on every sign-in.
  */
 export async function POST(request: NextRequest) {
-  const staff = await requireStaff();
+  // The one staff API open before enrolment: this is how a person enrols.
+  const staff = await requireStaff({ allowUnenrolled: true });
   if (!staff) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   let body: { action?: unknown; code?: unknown };
@@ -52,6 +55,14 @@ export async function POST(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx.update(users).set({ totp_enabled: true, updated_at: new Date() }).where(eq(users.id, staff.userId));
       await recordAudit(tx, staff, { action: 'user.totp_enabled', entityType: 'user', entityId: staff.userId });
+    });
+    // The code was just checked, so this session now counts as two-factor. Older ones stop working.
+    (await cookies()).set('gcc_session', await generateToken({ userId: staff.userId, email: me.email ?? '', role: staff.dbRole, mfa: true }), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7, // the token itself expires after the staff idle timeout
     });
     return NextResponse.json({ enabled: true });
   }

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import { getJwtSecret } from '@/lib/jwt-secret';
 import { toStaffRole } from '@/lib/staff/roles';
+import { staffExpiry } from '@/lib/staff/timeout';
 
 const PUBLIC_PATHS = [
   '/api/',
@@ -30,6 +31,28 @@ async function verifyJwt(token: string): Promise<Record<string, unknown> | null>
   }
 }
 
+/** Activity in the admin pushes a staff session's idle timeout out again, up to the daily maximum. */
+async function slideStaffSession(response: NextResponse, payload: Record<string, unknown>) {
+  const { role, loginAt } = payload;
+  if (!toStaffRole(role as string) || typeof loginAt !== 'number') return response;
+  const now = Math.floor(Date.now() / 1000);
+  const expires = staffExpiry(loginAt, now);
+  if (expires <= now) return response;
+  const token = await new SignJWT(payload)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt(now)
+    .setExpirationTime(expires)
+    .sign(getJwtSecret());
+  response.cookies.set('gcc_session', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: expires - now,
+  });
+  return response;
+}
+
 // Real authenticated routes — the `(authenticated)` route group plus
 // `/checkout`, which requires login per plan Decision 5 (no guest checkout).
 const PROTECTED_PREFIXES = [
@@ -46,6 +69,13 @@ const PROTECTED_PREFIXES = [
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Admin API calls count as activity; each route still does its own authorisation.
+  if (pathname.startsWith('/api/admin/')) {
+    const token = request.cookies.get('gcc_session')?.value;
+    const payload = token ? await verifyJwt(token) : null;
+    return payload ? slideStaffSession(NextResponse.next(), payload) : NextResponse.next();
+  }
 
   if (isPublicPath(pathname)) {
     return NextResponse.next();
@@ -81,13 +111,16 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/admin')) {
+    // Signed out or timed out: back to the staff sign-in, remembering where they were.
+    const signIn = new URL('/staff/login', request.url);
+    signIn.searchParams.set('redirect', pathname + request.nextUrl.search);
     if (!sessionToken) {
-      return NextResponse.redirect(new URL('/', request.url));
+      return NextResponse.redirect(signIn);
     }
 
     const payload = await verifyJwt(sessionToken);
     if (!payload) {
-      const response = NextResponse.redirect(new URL('/', request.url));
+      const response = NextResponse.redirect(signIn);
       response.cookies.delete('gcc_session');
       return response;
     }
@@ -102,7 +135,7 @@ export async function middleware(request: NextRequest) {
     response.headers.set('x-user-id', (payload.sub as string) || '');
     response.headers.set('x-user-email', (payload.email as string) || '');
     response.headers.set('x-user-role', role);
-    return response;
+    return slideStaffSession(response, payload);
   }
 
   return NextResponse.next();

@@ -64,7 +64,7 @@ export function StaffManager({ rows, roles }: { rows: StaffRow[]; roles: { value
                     {r.totp && <button type="button" className="btn" disabled={busy} onClick={() => call({ action: 'reset_2fa', userId: r.id }, 'Remove their authenticator so they can set up again?')}>Reset 2FA</button>}{' '}
                     {r.disabled
                       ? <button type="button" className="btn" disabled={busy} onClick={() => call({ action: 'enable', userId: r.id })}>Enable</button>
-                      : !r.isMe && <button type="button" className="btn" disabled={busy} onClick={() => call({ action: 'disable', userId: r.id }, 'Disable this account? They are signed out of new sessions immediately.')}>Disable</button>}
+                      : !r.isMe && <button type="button" className="btn" disabled={busy} onClick={() => call({ action: 'disable', userId: r.id }, 'Disable this account? Their sessions end immediately.')}>Disable</button>}
                   </td>
                 </tr>
               ))}

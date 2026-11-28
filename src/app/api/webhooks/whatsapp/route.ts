@@ -7,6 +7,7 @@ import { sendPushToUser } from '@/lib/push';
 import { captureServerEvent } from '@/lib/posthog-server';
 import { extractKYCReference, phoneVariants } from '@/lib/kyc-reference';
 import { claimWebhookEvent, releaseWebhookEvent } from '@/lib/webhook-dedupe';
+import { recordAudit, SYSTEM_ACTOR } from '@/lib/staff/audit';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -114,6 +115,13 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
       updated_at: new Date(),
     })
     .where(eq(companies.id, company.id));
+  await recordAudit(db, SYSTEM_ACTOR, {
+    action: 'company.kyc_reference_received',
+    entityType: 'company',
+    entityId: company.id,
+    companyId: company.id,
+    details: { reference: kycRef, status: 'filing_in_progress' },
+  });
 
   const notifTitle = 'KYC Verified';
   const notifMessage = `Your KYC reference (${kycRef}) for ${company.company_name} has been received. We're now proceeding with government filing.`;

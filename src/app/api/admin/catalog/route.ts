@@ -9,7 +9,7 @@ import { JURISDICTIONS } from '@/lib/jurisdictions';
 import { parseAddonPatch, parseNewKey, parsePackagePatch, parseRequirementPatch, type Parsed } from '@/lib/catalog/admin';
 
 /**
- * Catalog edits (prices.edit). Every change is written to the audit log in the same transaction, with the
+ * Catalog edits (requirement.* needs requirements.edit, the rest prices.edit). Every change is written to the audit log in the same transaction, with the
  * row before and after, so "who changed this price and when" can always be answered.
  *   package.update | package.create | addon.update | addon.create | requirement.update | requirement.create
  * Nothing is hard-deleted: switch an item off instead, so old orders still read correctly.
@@ -21,7 +21,6 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 export async function POST(request: NextRequest) {
   const staff = await requireStaff();
   if (!staff) return bad('Unauthorized', 401);
-  if (!can(staff.dbRole, 'prices.edit')) return bad('Forbidden', 403);
 
   let b: Record<string, unknown>;
   try {
@@ -30,15 +29,18 @@ export async function POST(request: NextRequest) {
     return bad('Invalid request');
   }
   const action = str(b.action);
+  // Document requirements are Super Admin and Operations; packages and add-ons carry prices (Super Admin).
+  if (!can(staff.dbRole, action.startsWith('requirement.') ? 'requirements.edit' : 'prices.edit')) return bad('Forbidden', 403);
   const id = str(b.id);
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   const need = <T,>(p: Parsed<T>) => (p.ok ? null : bad(p.error));
 
-  const done = async (kind: string, rowId: string, name: string, before: unknown, after: unknown, act: 'created' | 'updated') => {
-    await db.transaction(async (tx) => {
-      await recordAudit(tx, staff, { action: `catalog.${kind}_${act}`, entityType: 'catalog', entityId: rowId, details: { name, before, after } });
+  type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+  const create = <R extends { id: string }>(kind: string, insert: (tx: Tx) => Promise<R[]>, name: (row: R) => string) =>
+    db.transaction(async (tx) => {
+      const [row] = await insert(tx);
+      await recordAudit(tx, staff, { action: `catalog.${kind}_created`, entityType: 'catalog', entityId: row.id, details: { name: name(row), before: null, after: row } });
     });
-  };
 
   try {
     if (action === 'package.update' || action === 'package.create') {
@@ -62,8 +64,7 @@ export async function POST(request: NextRequest) {
       if (!(TIERS as readonly string[]).includes(tier)) return bad('Choose who holds the shares.');
       const k = need(key);
       if (k) return k;
-      const [row] = await db.insert(catalogPackages).values({ ...p.value, jurisdiction, tier: tier as (typeof TIERS)[number], key: (key as { value: string }).value }).returning();
-      await done('package', row.id, row.name, null, row, 'created');
+      await create('package', (tx) => tx.insert(catalogPackages).values({ ...p.value, jurisdiction, tier: tier as (typeof TIERS)[number], key: (key as { value: string }).value }).returning(), (row) => row.name);
       return NextResponse.json({ ok: true });
     }
 
@@ -84,8 +85,7 @@ export async function POST(request: NextRequest) {
       const key = parseNewKey(b.key);
       const k = need(key);
       if (k) return k;
-      const [row] = await db.insert(catalogAddons).values({ ...p.value, key: (key as { value: string }).value }).returning();
-      await done('addon', row.id, row.name, null, row, 'created');
+      await create('addon', (tx) => tx.insert(catalogAddons).values({ ...p.value, key: (key as { value: string }).value }).returning(), (row) => row.name);
       return NextResponse.json({ ok: true });
     }
 
@@ -123,8 +123,7 @@ export async function POST(request: NextRequest) {
         )
         .limit(1);
       if (dup) return bad('That document already exists for this country and package.', 409);
-      const [row] = await db.insert(catalogDocumentRequirements).values({ ...p.value, jurisdiction, package_key: packageKey, key: code }).returning();
-      await done('requirement', row.id, row.label, null, row, 'created');
+      await create('requirement', (tx) => tx.insert(catalogDocumentRequirements).values({ ...p.value, jurisdiction, package_key: packageKey, key: code }).returning(), (row) => row.label);
       return NextResponse.json({ ok: true });
     }
 

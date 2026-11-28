@@ -152,6 +152,9 @@ export function validateStageMove(args: {
   const fromIndex = COMPANY_STAGES.indexOf(from as CompanyStage);
   const toIndex = COMPANY_STAGES.indexOf(to);
   if (toIndex < fromIndex) {
+    // Undoing Incorporated or Documents delivered needs the same permission as setting it.
+    if (!accessFor(role, capabilityForMove(from)))
+      return no('forbidden', `Your role cannot move a company out of ${STAGE_LABEL[from]}.`);
     return hasText(input.reason) && input.reason!.trim().length >= MIN_REASON
       ? { ok: true }
       : no('reason_required', `Moving backwards needs a reason (at least ${MIN_REASON} characters).`);

@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { hashPassword, generateToken } from '@/lib/auth';
 import { seedAllowed } from '@/lib/auth-policy';
+import { recordAudit, SYSTEM_ACTOR } from '@/lib/staff/audit';
 import { cookies } from 'next/headers';
 import { randomBytes } from 'crypto';
 
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
         country_of_residence: 'UAE',
       })
       .returning();
+
+    await recordAudit(db, SYSTEM_ACTOR, { action: 'staff.created', entityType: 'user', entityId: admin.id, details: { role: admin.role, via: 'seed-admin' } });
 
     // Also set a session cookie so the user is immediately logged in
     const token = await generateToken({

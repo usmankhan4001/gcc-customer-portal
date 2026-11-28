@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can } from '@/lib/staff/roles';
 import { companyList, type CompanyFilter } from '@/lib/staff/queries';
 import { COMPANY_STAGES, STAGE_LABEL } from '@/lib/staff/stages';
@@ -13,8 +13,7 @@ export const dynamic = 'force-dynamic';
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function CompaniesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/companies');
+  const staff = await requireStaffPage('/admin/companies');
   if (!can(staff.dbRole, 'clients.view')) redirect('/admin/dashboard');
 
   const sp = await searchParams;

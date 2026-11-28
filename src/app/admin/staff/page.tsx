@@ -4,15 +4,14 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { StaffManager } from '@/components/admin/StaffManager';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can, ROLE_LABEL, STAFF_ROLES, toStaffRole } from '@/lib/staff/roles';
 import { formatDateTime } from '@/lib/staff/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function StaffPage() {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/staff');
+  const staff = await requireStaffPage('/admin/staff');
   if (!can(staff.dbRole, 'staff.manage')) redirect('/admin/dashboard');
 
   const people = await db

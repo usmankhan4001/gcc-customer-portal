@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { companies, users } from '@/lib/db/schema';
 import { requireStaff } from '@/lib/staff/session';
 import { recordAudit } from '@/lib/staff/audit';
-import { can, canOnClient, toStaffRole } from '@/lib/staff/roles';
+import { can, canOnClient } from '@/lib/staff/roles';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,8 +39,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         .from(users)
         .where(eq(users.id, target))
         .limit(1);
-      if (!person || person.status !== 'active' || !toStaffRole(person.role)) {
-        return { status: 409 as const, error: 'Choose an active staff member.' };
+      if (!person || person.status !== 'active' || !can(person.role, 'clients.view')) {
+        return { status: 409 as const, error: 'Choose an active staff member who works with clients.' };
       }
     }
     await tx.update(companies).set({ assigned_to: target, updated_at: new Date() }).where(eq(companies.id, id));

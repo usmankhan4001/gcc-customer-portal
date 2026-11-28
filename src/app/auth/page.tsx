@@ -33,6 +33,8 @@ function AuthPageInner() {
   // Login State
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
 
   // Registration State
   const [regFullName, setRegFullName] = useState("");
@@ -125,16 +127,21 @@ function AuthPageInner() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify({ identifier, password, code: code || undefined }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        if (data.user?.role === "admin" || data.user?.role === "super_admin") {
-          router.push(redirectTo || "/admin");
+        if (data.home === "/admin/security") {
+          router.push(data.home);
+        } else if (data.home?.startsWith("/admin")) {
+          router.push(redirectTo.startsWith("/admin") ? redirectTo : data.home);
         } else {
           router.push(redirectTo || "/dashboard");
         }
+      } else if (data.staffLogin) {
+        router.push("/staff/login");
       } else {
+        if (data.needsCode) setNeedsCode(true);
         setError(data.error || "Invalid credentials. Please verify your details.");
       }
     } catch {
@@ -310,6 +317,27 @@ function AuthPageInner() {
                 />
               </div>
             </div>
+
+            {needsCode && (
+              <div>
+                <label htmlFor="code" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                  Authenticator Code
+                </label>
+                <input
+                  type="text"
+                  id="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  className="w-full px-4 py-2.5 text-center text-lg tracking-widest font-mono border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  disabled={isLoading}
+                  required
+                  autoFocus
+                />
+              </div>
+            )}
 
             <button
               type="submit"
