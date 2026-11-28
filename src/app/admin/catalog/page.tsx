@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { CatalogManager } from '@/components/admin/CatalogManager';
 import { db } from '@/lib/db';
 import { catalogAddons, catalogDocumentRequirements, catalogPackages } from '@/lib/db/schema';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can } from '@/lib/staff/roles';
 import { JURISDICTIONS } from '@/lib/jurisdictions';
 
@@ -13,9 +13,8 @@ export const dynamic = 'force-dynamic';
 const dollars = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2).replace(/\.00$/, ''));
 
 export default async function CatalogPage() {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/catalog');
-  if (!can(staff.dbRole, 'prices.edit')) redirect('/admin/dashboard');
+  const staff = await requireStaffPage('/admin/catalog');
+  if (!can(staff.dbRole, 'requirements.edit')) redirect('/admin/dashboard');
 
   const [packages, addons, requirements] = await Promise.all([
     db.select().from(catalogPackages).orderBy(asc(catalogPackages.sort), asc(catalogPackages.name)),
@@ -27,6 +26,7 @@ export default async function CatalogPage() {
     <div className="wrap admin-page">
       <PageHeader eyebrow="Technical" title="Catalog" subtitle="Every price, timeline and document requirement a client sees comes from here. Changes apply to new quotes straight away and are recorded in the audit log." />
       <CatalogManager
+        canEditPrices={can(staff.dbRole, 'prices.edit')}
         countries={JURISDICTIONS.map((j) => ({ id: j.id, name: j.name }))}
         packages={packages.map((p) => ({ ...p, price: dollars(p.price_cents) }))}
         addons={addons.map((a) => ({

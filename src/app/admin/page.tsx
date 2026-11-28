@@ -73,6 +73,9 @@ export default function AdminDashboard() {
       if (res.ok) {
         const data = await res.json();
         setItems(data.companies || []);
+      } else if (res.status === 401) {
+        // Not a Super Admin (or timed out): the dashboard shows what this person may see, or asks them to sign in.
+        window.location.assign('/admin/dashboard');
       } else {
         setLoadError(true);
       }
@@ -110,6 +113,8 @@ export default function AdminDashboard() {
               : c
           )
         );
+      } else {
+        window.alert((await res.json().catch(() => null))?.error ?? 'Could not change the status.');
       }
     } catch (err) {
       console.error('Failed to advance company stage:', err);
@@ -339,7 +344,6 @@ export default function AdminDashboard() {
                     <option value="official_kyc_pending">3. KYC Review</option>
                     <option value="filing_in_progress">4. Govt Filing</option>
                     <option value="bank_opening">5. Bank Opening</option>
-                    <option value="active">6. Active & Complete</option>
                   </select>
                 </div>
                 <div className="field">

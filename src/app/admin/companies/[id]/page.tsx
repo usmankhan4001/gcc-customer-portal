@@ -1,14 +1,16 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { StageControl } from '@/components/admin/StageControl';
 import { DocumentActions } from '@/components/admin/DocumentActions';
 import { AssignControl } from '@/components/admin/AssignControl';
+import { BankControl } from '@/components/admin/BankControl';
+import { DeliverableUpload } from '@/components/admin/DeliverableUpload';
 import { db } from '@/lib/db';
 import { companies, documents, users } from '@/lib/db/schema';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient, STAFF_ROLES } from '@/lib/staff/roles';
 import { auditFor } from '@/lib/staff/queries';
 import { COMPANY_STAGES, capabilityForMove, STAGE_LABEL } from '@/lib/staff/stages';
@@ -42,6 +44,18 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return `Rejected ${x.fileName}: ${x.reason}`;
     case 'document.viewed':
       return `Viewed ${x.fileName}`;
+    case 'document.uploaded':
+      return `Uploaded ${x.fileName}`;
+    case 'document.downloaded':
+      return `Downloaded ${x.fileName}`;
+    case 'document.shared':
+      return `Created a share link for ${x.fileName}`;
+    case 'bank.stage_changed':
+      return `Bank stage ${x.from ? BANK_LABEL[String(x.from)] : 'Not started'} → ${BANK_LABEL[String(x.to)]}${x.reason ? ` (${x.reason})` : ''}`;
+    case 'bank.ownership_confirmed':
+      return 'Confirmed bank ownership details match the verified identity';
+    case 'bank.ops_review':
+      return 'Recorded the Operations review before bank submission';
     default:
       return action;
   }
@@ -54,9 +68,8 @@ export default async function CompanyRecordPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const staff = await requireStaff();
   const { id } = await params;
-  if (!staff) redirect(`/auth?redirect=/admin/companies/${id}`);
+  const staff = await requireStaffPage(`/admin/companies/${id}`);
   if (!UUID.test(id)) notFound();
   const wanted = (await searchParams).tab;
   const tab = TABS.find((t) => t.key === wanted)?.key ?? 'timeline';
@@ -147,6 +160,8 @@ export default async function CompanyRecordPage({
             </div>
           )}
 
+          {tab === 'documents' && mayDoc('documents.review') && <DeliverableUpload companyId={id} />}
+
           {tab === 'documents' && (
             <div className="admin-table-card">
               {docs.length === 0 ? (
@@ -211,10 +226,20 @@ export default async function CompanyRecordPage({
             waitingOn={c.waiting_on}
             holdReason={c.hold_reason}
             canMoveForward={!!next && canOnClient(staff.dbRole, capabilityForMove(next), staff.userId, c.assigned_to)}
-            canMoveBack={canOnClient(staff.dbRole, 'stage.change', staff.userId, c.assigned_to)}
+            canMoveBack={canOnClient(staff.dbRole, 'stage.change', staff.userId, c.assigned_to) && can(staff.dbRole, capabilityForMove(c.stage))}
             canHold={canOnClient(staff.dbRole, 'stage.change', staff.userId, c.assigned_to)}
             canCancel={can(staff.dbRole, 'stage.cancel')}
           />
+          {c.stage !== 'cancelled' && c.stage !== 'refunded' && (
+            <BankControl
+              companyId={id}
+              stage={c.bank_stage}
+              rejectionReason={c.bank_rejection_reason}
+              hireAUbo={c.package_key === 'hire_ubo'}
+              canMove={canOnClient(staff.dbRole, 'stage.change', staff.userId, c.assigned_to)}
+              canConfirm={can(staff.dbRole, 'bank.confirm')}
+            />
+          )}
         </div>
       </div>
     </div>

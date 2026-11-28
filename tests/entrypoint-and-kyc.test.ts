@@ -35,6 +35,12 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: (k: string) => (cookieJar[k] ? { value: cookieJar[k] } : undefined) }),
 }));
 
+// The staff account the session is checked against.
+const account = { id: 'a1', name: 'Admin', role: 'super_admin', status: 'active', disabledAt: null, totpEnabled: true };
+vi.mock('@/lib/db', () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [account] }) }) }) },
+}));
+
 describe('POST /api/admin/kyc/review auth', () => {
   afterEach(() => (cookieJar = {}));
   const call = async () => {
@@ -55,7 +61,7 @@ describe('POST /api/admin/kyc/review auth', () => {
 
   it('accepts admin and super_admin cookie sessions', async () => {
     for (const role of ['admin', 'super_admin']) {
-      cookieJar.gcc_session = await generateToken({ userId: 'a1', email: '', role });
+      cookieJar.gcc_session = await generateToken({ userId: 'a1', email: '', role, mfa: true });
       expect((await call()).status).toBe(200);
     }
   });

@@ -37,12 +37,13 @@ export type NavItem = {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', href: '/admin/dashboard', icon: Home, group: 'day', tab: 'Home' },
-  { label: 'Pipeline', href: '/admin', icon: LayoutDashboard, group: 'day', capability: 'clients.view' },
+  // Super Admin only: the older board shows every client and payment.
+  { label: 'Pipeline', href: '/admin', icon: LayoutDashboard, group: 'day', capability: 'system.view' },
   { label: 'Clients & Companies', href: '/admin/companies', icon: Users, group: 'day', tab: 'Clients', capability: 'clients.view' },
   { label: 'Documents', href: '/admin/documents', icon: FileCheck2, group: 'day', tab: 'Documents', capability: 'documents.review' },
   { label: 'Leads', href: '/admin/leads', icon: Contact2, group: 'day', tab: 'Leads', capability: 'reports.view' },
   { label: 'Renewals & Billing', href: '/admin/renewals', icon: RefreshCcw, group: 'day', capability: 'clients.view' },
-  { label: 'Catalog', href: '/admin/catalog', icon: PackageOpen, group: 'technical', capability: 'prices.edit' },
+  { label: 'Catalog', href: '/admin/catalog', icon: PackageOpen, group: 'technical', capability: 'requirements.edit' },
   { label: 'Pricing', href: '/admin/pricing', icon: DollarSign, group: 'technical', capability: 'prices.edit' },
   { label: 'Staff accounts', href: '/admin/staff', icon: UserCog, group: 'technical', capability: 'staff.manage' },
   { label: 'Audit log', href: '/admin/audit', icon: ScrollText, group: 'technical', capability: 'audit.view' },

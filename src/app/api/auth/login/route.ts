@@ -5,12 +5,15 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { generateToken, verifyPassword } from '@/lib/auth';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
-import { isStaff } from '@/lib/staff/roles';
+import { ROLE_HOME, toStaffRole } from '@/lib/staff/roles';
+import { staff2faRequired } from '@/lib/staff/session';
+import { recordAudit } from '@/lib/staff/audit';
 import { decryptSecret, verifyTotp } from '@/lib/staff/totp';
 
 export async function POST(request: Request) {
   try {
-    const { identifier, password, code } = await request.json();
+    // portal: 'staff' is the staff sign-in page. Both pages use the same user directory.
+    const { identifier, password, code, portal } = await request.json();
 
     if (!identifier || !password) {
       return NextResponse.json(
@@ -66,9 +69,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This account is disabled. Contact your administrator.' }, { status: 403 });
     }
 
-    // Staff with an authenticator enrolled must give the 6-digit code too. The attempt limit above covers
-    // guessing it. Enrolment is done from the admin security page once signed in.
-    if (isStaff(user.role) && user.totp_enabled && user.totp_secret) {
+    const role = toStaffRole(user.role);
+    if (portal === 'staff' && !role) {
+      return NextResponse.json({ error: 'This sign-in is for staff. Clients sign in from the main sign-in page.' }, { status: 403 });
+    }
+    // Only the Super Admin keeps the client-facing sign-in; every other staff member uses the staff one.
+    if (portal !== 'staff' && role && role !== 'super_admin') {
+      return NextResponse.json({ error: 'Staff sign in on the staff sign-in page.', staffLogin: true }, { status: 403 });
+    }
+
+    // Staff with an authenticator enrolled must give the 6-digit code too, whether or not it is required.
+    // Staff without one get a session that can only set it up while REQUIRE_STAFF_2FA is on.
+    const mfa = !!role && user.totp_enabled;
+    if (mfa) {
       const given = typeof code === 'string' ? code.trim() : '';
       if (!given) {
         return NextResponse.json(
@@ -76,7 +89,11 @@ export async function POST(request: Request) {
           { status: 401 }
         );
       }
-      if (!verifyTotp(decryptSecret(user.totp_secret), given)) {
+      // Per account as well, so changing IP does not buy more guesses.
+      if (!rateLimit(`totp:${user.id}`, 10, 15 * 60 * 1000)) {
+        return NextResponse.json({ error: 'Too many attempts. Please try again in a few minutes.' }, { status: 429 });
+      }
+      if (!user.totp_secret || !verifyTotp(decryptSecret(user.totp_secret), given)) {
         return NextResponse.json({ error: 'That code is not right or has expired.', needsCode: true }, { status: 401 });
       }
     }
@@ -87,7 +104,11 @@ export async function POST(request: Request) {
       userId: user.id,
       email: user.email ?? '',
       role: user.role,
+      mfa,
     });
+    if (role) {
+      await recordAudit(db, { userId: user.id, name: user.full_name, role: user.role }, { action: 'staff.signed_in', entityType: 'user', entityId: user.id, details: { twoFactor: mfa } });
+    }
 
     const cookieStore = await cookies();
     cookieStore.set('gcc_session', token, {
@@ -100,6 +121,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      // Where to go next: a staff member who still has to set up two-factor goes straight there.
+      home: !role ? '/dashboard' : !mfa && staff2faRequired() ? '/admin/security' : ROLE_HOME[role],
       user: {
         id: user.id,
         fullName: user.full_name,

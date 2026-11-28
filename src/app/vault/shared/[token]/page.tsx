@@ -2,6 +2,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { documentAccessLog, documents, shareableLinks } from '@/lib/db/schema';
 import { getPresignedDownloadUrl } from '@/lib/r2';
+import { recordAudit } from '@/lib/staff/audit';
 import { FileText, ShieldWarning } from '@phosphor-icons/react/dist/ssr';
 
 export default async function SharedDocumentPage({ params }: { params: Promise<{ token: string }> }) {
@@ -37,9 +38,17 @@ export default async function SharedDocumentPage({ params }: { params: Promise<{
     );
   }
 
-  const downloadUrl = await getPresignedDownloadUrl(document.r2_key);
-
+  // Log first: if the log cannot be written, no link is issued.
+  await recordAudit(db, { userId: null, name: 'Share link', role: 'shared_link' }, {
+    action: 'document.viewed',
+    entityType: 'document',
+    entityId: document.id,
+    companyId: document.company_id,
+    details: { fileName: document.file_name, category: document.category, linkId: link.id },
+  });
   await db.insert(documentAccessLog).values({ document_id: document.id, action: 'viewed' });
+
+  const downloadUrl = await getPresignedDownloadUrl(document.r2_key);
   await db
     .update(shareableLinks)
     .set({ access_count: link.access_count + 1 })

@@ -7,6 +7,7 @@ import { leads, users } from '@/lib/db/schema';
 import { classifyPersona, bandFromAnnualProfit, type PersonaSignals } from '@/lib/persona';
 import { captureServerEvent, identifyServer } from '@/lib/posthog-server';
 import { sendWelcomeEmail } from '@/lib/email';
+import { isStaff } from '@/lib/staff/roles';
 
 const BUDGET_MIDPOINTS: Record<string, number> = {
   under_50k: 25000,
@@ -79,6 +80,11 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
+    }
+
+    // This route writes the password and issues a session, so it would sidestep staff sign-in and its audit.
+    if (user && isStaff(user.role)) {
+      return NextResponse.json({ error: 'Staff accounts are managed in the admin.' }, { status: 403 });
     }
 
     if (user) {

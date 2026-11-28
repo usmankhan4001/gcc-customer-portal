@@ -87,7 +87,8 @@ export async function POST(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set({ account_status: action === 'disable' ? 'disabled' : 'active', disabled_at: action === 'disable' ? new Date() : null, updated_at: new Date() })
+        // disabled_at stays after enabling: it keeps sessions from before the disable dead.
+        .set({ account_status: action === 'disable' ? 'disabled' : 'active', ...(action === 'disable' ? { disabled_at: new Date() } : {}), updated_at: new Date() })
         .where(eq(users.id, target.id));
       await recordAudit(tx, staff, { action: `staff.${action}d`, entityType: 'user', entityId: target.id });
     });

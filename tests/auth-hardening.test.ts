@@ -241,8 +241,9 @@ describe('POST /api/pdf/generate', () => {
   });
 
   it('succeeds for an admin and survives an email failure', async () => {
-    cookieJar.gcc_session = await generateToken({ userId: 'a1', email: 'a@x.co', role: 'admin' });
-    handler = leadHandler;
+    cookieJar.gcc_session = await generateToken({ userId: 'a1', email: 'a@x.co', role: 'admin', mfa: true });
+    const account = { id: 'a1', name: 'Admin', role: 'admin', status: 'active', disabledAt: null, totpEnabled: true };
+    handler = (op) => (op.kind === 'select' && op.table === users ? [account] : leadHandler(op));
     sendToolResultEmail.mockRejectedValue(new Error('resend down'));
     const { POST } = await import('@/app/api/pdf/generate/route');
     const res = await POST(post(body));

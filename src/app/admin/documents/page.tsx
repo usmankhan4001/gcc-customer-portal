@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/admin/PageHeader';
 import { DocumentActions } from '@/components/admin/DocumentActions';
 import { db } from '@/lib/db';
 import { companies, documents, users } from '@/lib/db/schema';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient } from '@/lib/staff/roles';
 import { companyScope } from '@/lib/staff/queries';
 import { REVIEW_LABEL } from '@/lib/staff/documents';
@@ -16,8 +16,7 @@ export const dynamic = 'force-dynamic';
 
 /** Documents waiting for a decision, oldest first, across every client this person may see. */
 export default async function DocumentsQueuePage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/documents');
+  const staff = await requireStaffPage('/admin/documents');
   if (!can(staff.dbRole, 'documents.review')) redirect('/admin/dashboard');
 
   const showAll = (await searchParams).show === 'all';

@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -37,16 +38,30 @@ export async function getPresignedUploadUrl(
 
 export async function getPresignedDownloadUrl(
   key: string,
-  expiresIn: number = 3600
+  expiresIn: number = 3600,
+  disposition?: 'inline'
 ): Promise<string> {
   try {
     const command = new GetObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
+      ResponseContentDisposition: disposition,
     });
     return await getSignedUrl(r2, command, { expiresIn });
   } catch (error) {
     console.error('Failed to generate presigned download URL:', error);
+    throw error;
+  }
+}
+
+/** Size and type of a stored file, or null when nothing is stored under that key. */
+export async function getFileInfo(key: string): Promise<{ size: number; contentType: string } | null> {
+  try {
+    const head = await r2.send(new HeadObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? '' };
+  } catch (error) {
+    if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+    console.error('Failed to read file info from R2:', error);
     throw error;
   }
 }

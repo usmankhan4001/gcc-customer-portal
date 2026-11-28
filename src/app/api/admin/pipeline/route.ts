@@ -4,6 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/lib/db';
 import { companies, users, orders } from '@/lib/db/schema';
 import { requireAdmin } from '@/lib/admin-auth';
+import { recordAudit } from '@/lib/staff/audit';
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -101,15 +102,15 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { companyId, status, assignedTo } = body;
+    const { companyId, status } = body;
 
-    if (!companyId) {
-      return NextResponse.json({ error: 'companyId is required' }, { status: 400 });
+    if (!companyId || !status) {
+      return NextResponse.json({ error: 'companyId and status are required' }, { status: 400 });
     }
-
-    const updateData: Record<string, any> = {
-      updated_at: new Date(),
-    };
+    // Assignment has one checked and audited path: /api/admin/companies/:id/assign.
+    if (body.assignedTo !== undefined) {
+      return NextResponse.json({ error: 'Assign from the client record.' }, { status: 400 });
+    }
 
     const validStatuses = [
       'lead',
@@ -123,30 +124,37 @@ export async function PATCH(request: NextRequest) {
       'archived',
     ];
 
-    if (status) {
-      if (!validStatuses.includes(status)) {
-        return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
+    if (!validStatuses.includes(status)) {
+      return NextResponse.json({ error: `Invalid status: ${status}` }, { status: 400 });
+    }
+
+    const result = await db.transaction(async (tx) => {
+      const [company] = await tx.select().from(companies).where(eq(companies.id, companyId)).for('update').limit(1);
+      if (!company) return { status: 404 as const, error: 'Company not found' };
+      // This older field must not get ahead of the gated stage model.
+      const incorporated = company.stage === 'incorporated' || company.stage === 'documents_delivered';
+      if (status === 'active' && !incorporated) {
+        return { status: 409 as const, error: 'Mark the company Incorporated on its client record first.' };
       }
-      updateData.status = status;
-      if (status === 'active') {
-        updateData.incorporation_date = new Date();
-        updateData.official_kyc_completed = true;
-      }
-    }
+      const [updated] = await tx
+        .update(companies)
+        .set({ status, updated_at: new Date(), ...(status === 'active' ? { official_kyc_completed: true } : {}) })
+        .where(eq(companies.id, companyId))
+        .returning();
+      await recordAudit(tx, admin, {
+        action: 'company.status_changed',
+        entityType: 'company',
+        entityId: companyId,
+        companyId,
+        details: { from: company.status, to: status },
+      });
+      return { status: 200 as const, updated };
+    });
 
-    if (assignedTo !== undefined) {
-      updateData.assigned_to = assignedTo || null;
+    if (result.status !== 200) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-
-    const [updated] = await db
-      .update(companies)
-      .set(updateData)
-      .where(eq(companies.id, companyId))
-      .returning();
-
-    if (!updated) {
-      return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-    }
+    const { updated } = result;
 
     return NextResponse.json({ success: true, company: updated });
   } catch (error: any) {
@@ -176,51 +184,65 @@ export async function POST(request: NextRequest) {
     if (!companyName || !jurisdiction) {
       return NextResponse.json({ error: 'companyName and jurisdiction are required' }, { status: 400 });
     }
+    if (status === 'active') {
+      return NextResponse.json({ error: 'A new company cannot start as active.' }, { status: 400 });
+    }
 
-    let clientId: string | null = null;
-    if (clientEmail || clientPhone) {
-      const matchQueries = [];
-      if (clientEmail) matchQueries.push(eq(users.email, clientEmail.trim().toLowerCase()));
-      if (clientPhone) matchQueries.push(eq(users.whatsapp_number, clientPhone.trim()));
+    // The client, the company and the audit row commit together.
+    const company = await db.transaction(async (tx) => {
+      let clientId: string | null = null;
+      if (clientEmail || clientPhone) {
+        const matchQueries = [];
+        if (clientEmail) matchQueries.push(eq(users.email, clientEmail.trim().toLowerCase()));
+        if (clientPhone) matchQueries.push(eq(users.whatsapp_number, clientPhone.trim()));
 
-      const [existing] = await db.select().from(users).where(or(...matchQueries)).limit(1);
-      if (existing) {
-        clientId = existing.id;
+        const [existing] = await tx.select().from(users).where(or(...matchQueries)).limit(1);
+        if (existing) {
+          clientId = existing.id;
+        } else {
+          const [newUser] = await tx
+            .insert(users)
+            .values({
+              email: clientEmail ? clientEmail.trim().toLowerCase() : null,
+              whatsapp_number: clientPhone ? clientPhone.trim() : `temp_${Date.now()}`,
+              full_name: clientName || `${companyName} Representative`,
+              role: 'client',
+            })
+            .returning();
+          clientId = newUser.id;
+        }
       } else {
-        const [newUser] = await db
+        const [newUser] = await tx
           .insert(users)
           .values({
-            email: clientEmail ? clientEmail.trim().toLowerCase() : null,
-            whatsapp_number: clientPhone ? clientPhone.trim() : `temp_${Date.now()}`,
+            whatsapp_number: `temp_${Date.now()}`,
             full_name: clientName || `${companyName} Representative`,
             role: 'client',
           })
           .returning();
         clientId = newUser.id;
       }
-    } else {
-      const [newUser] = await db
-        .insert(users)
+
+      const [company] = await tx
+        .insert(companies)
         .values({
-          whatsapp_number: `temp_${Date.now()}`,
-          full_name: clientName || `${companyName} Representative`,
-          role: 'client',
+          user_id: clientId,
+          company_name: companyName,
+          jurisdiction,
+          tier,
+          status,
+          assigned_to: admin.userId,
         })
         .returning();
-      clientId = newUser.id;
-    }
-
-    const [company] = await db
-      .insert(companies)
-      .values({
-        user_id: clientId,
-        company_name: companyName,
-        jurisdiction,
-        tier,
-        status,
-        assigned_to: admin.userId,
-      })
-      .returning();
+      await recordAudit(tx, admin, {
+        action: 'company.created',
+        entityType: 'company',
+        entityId: company.id,
+        companyId: company.id,
+        details: { companyName, jurisdiction, status },
+      });
+      return company;
+    });
 
     return NextResponse.json({ success: true, company });
   } catch (error: any) {

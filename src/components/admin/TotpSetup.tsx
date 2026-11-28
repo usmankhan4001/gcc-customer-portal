@@ -24,7 +24,7 @@ export function TotpSetup({ enabled }: { enabled: boolean }) {
   }
 
   if (enabled) {
-    return <div className="admin-callout"><p>Two-factor sign-in is on. You will be asked for a code from your authenticator app each time you sign in.</p></div>;
+    return <div className="admin-callout"><p>Two-factor sign-in is on. You will be asked for a code from your authenticator app each time you sign in. <a href="/admin/dashboard">Go to your dashboard</a></p></div>;
   }
 
   return (

@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { ArrowRight, Banknote, Clock, FileCheck2, PenLine, RefreshCcw, UserRound, Hourglass } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
-import { requireStaff } from '@/lib/staff/session';
+import { requireStaffPage } from '@/lib/staff/session';
 import { can, ROLE_LABEL } from '@/lib/staff/roles';
 import { attentionCounts, businessOverview, companyList } from '@/lib/staff/queries';
 import { COMPANY_STAGES, STAGE_LABEL } from '@/lib/staff/stages';
@@ -32,8 +31,7 @@ function Cards({ cards }: { cards: Card[] }) {
 }
 
 export default async function DashboardPage() {
-  const staff = await requireStaff();
-  if (!staff) redirect('/auth?redirect=/admin/dashboard');
+  const staff = await requireStaffPage('/admin/dashboard');
 
   // Marketing and Website VA: no client data at all. Their tools arrive with the website work in Phase 4.
   if (!can(staff.dbRole, 'clients.view')) {
