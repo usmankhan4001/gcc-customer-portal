@@ -127,7 +127,8 @@ describe('Stripe webhook', () => {
     expect(companyUpdate.values?.stage).toBe('order_confirmed');
     expect(render(companyUpdate).params).toContain('lead'); // guard: never move a case backwards
     const [orderUpdate] = only('update', orders);
-    expect(render(orderUpdate).params).toContain('paid'); // guard: ne(payment_status, 'paid')
+    // guard: only an unsettled order can become paid, so never twice and never after a refund
+    expect(render(orderUpdate).params).toEqual(['o1', 'unpaid', 'processing', 'failed']);
     expect(only('insert', auditEvents).map((o) => o.values?.action)).toEqual(['order.paid', 'stage.changed']);
     expect(sendUpdateEmail).toHaveBeenCalledTimes(1);
     expect(sendUpdateEmail.mock.calls[0][0]).toBe('ann@example.com');
@@ -199,7 +200,11 @@ describe('WhatsApp webhook', () => {
   const happyPath = (op: Op) => {
     if (claimed(op)) return [{ id: 'whatsapp:wamid.1' }];
     if (op.kind === 'select' && op.table === users) return [{ id: 'u1' }];
-    if (op.kind === 'select' && op.table === companies) return [{ id: 'c1', company_name: 'Acme' }];
+    // The "reference already used" lookup finds nothing; the company awaiting KYC is c1.
+    if (op.kind === 'select' && op.table === companies) {
+      return render(op).params.includes('official_kyc_pending') ? [{ id: 'c1', company_name: 'Acme' }] : [];
+    }
+    if (op.kind === 'update' && op.table === companies) return [{ id: 'c1' }];
     return [];
   };
 
@@ -235,6 +240,23 @@ describe('WhatsApp webhook', () => {
     const res = await post(payload, sign(payload));
     expect(res.status).toBe(200);
     expect(only('update', companies)).toHaveLength(0);
+  });
+
+  it('does not let an already used reference advance a second company', async () => {
+    vi.stubEnv('WHATSAPP_APP_SECRET', SECRET);
+    handler = (op) => (op.kind === 'select' && op.table === companies ? [{ id: 'c2' }] : happyPath(op));
+    const payload = body('KYC-AB12CD34');
+    expect((await post(payload, sign(payload))).status).toBe(200);
+    expect(only('update', companies)).toHaveLength(0);
+    expect(only('insert', notifications)).toHaveLength(0);
+  });
+
+  it('does not notify when a concurrent delivery already advanced the company', async () => {
+    vi.stubEnv('WHATSAPP_APP_SECRET', SECRET);
+    handler = (op) => (op.kind === 'update' && op.table === companies ? [] : happyPath(op));
+    const payload = body('KYC-AB12CD34');
+    expect((await post(payload, sign(payload))).status).toBe(200);
+    expect(only('insert', notifications)).toHaveLength(0);
   });
 
   it('does not treat ordinary text as a KYC reference', async () => {

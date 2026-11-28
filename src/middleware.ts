@@ -103,11 +103,7 @@ export async function middleware(request: NextRequest) {
       return response;
     }
 
-    const response = NextResponse.next();
-    response.headers.set('x-user-id', (payload.sub as string) || '');
-    response.headers.set('x-user-email', (payload.email as string) || '');
-    response.headers.set('x-user-role', (payload.role as string) || '');
-    return response;
+    return NextResponse.next();
   }
 
   if (pathname.startsWith('/admin')) {
@@ -131,11 +127,7 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/', request.url));
     }
 
-    const response = NextResponse.next();
-    response.headers.set('x-user-id', (payload.sub as string) || '');
-    response.headers.set('x-user-email', (payload.email as string) || '');
-    response.headers.set('x-user-role', role);
-    return slideStaffSession(response, payload);
+    return slideStaffSession(NextResponse.next(), payload);
   }
 
   return NextResponse.next();

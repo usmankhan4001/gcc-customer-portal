@@ -8,3 +8,6 @@ _archived
 *.log
 npm-debug.log*
 .DS_Store
+# vitest is not a package.json dependency: keep tests out of the image build type check
+tests
+**/*.test.ts

@@ -94,6 +94,14 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
     return;
   }
 
+  // A reference this user already used must not advance another company, however the message arrives.
+  const [used] = await db
+    .select({ id: companies.id })
+    .from(companies)
+    .where(and(eq(companies.user_id, user.id), eq(companies.official_kyc_reference, kycRef)))
+    .limit(1);
+  if (used) return;
+
   const [company] = await db
     .select()
     .from(companies)
@@ -106,7 +114,8 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
     return;
   }
 
-  await db
+  // Conditional on the stage, so of two concurrent deliveries only one advances and notifies.
+  const [advanced] = await db
     .update(companies)
     .set({
       official_kyc_completed: true,
@@ -114,7 +123,9 @@ async function handleKycReference(fromPhone: string, kycRef: string): Promise<vo
       status: 'filing_in_progress',
       updated_at: new Date(),
     })
-    .where(eq(companies.id, company.id));
+    .where(and(eq(companies.id, company.id), eq(companies.status, 'official_kyc_pending')))
+    .returning({ id: companies.id });
+  if (!advanced) return;
   await recordAudit(db, SYSTEM_ACTOR, {
     action: 'company.kyc_reference_received',
     entityType: 'company',

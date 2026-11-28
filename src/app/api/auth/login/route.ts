@@ -25,8 +25,13 @@ export async function POST(request: Request) {
     const cleanIdentifier = String(identifier).trim();
     const cleanPhone = cleanIdentifier.replace(/\s+/g, '');
 
-    // 5 attempts per identifier+IP per 15 min; same answer whether or not the account exists.
-    if (!rateLimit(`login:${cleanIdentifier.toLowerCase()}|${clientIp(request)}`, 5, 15 * 60 * 1000)) {
+    // 5 attempts per identifier+IP per 15 min, 30 per identifier from anywhere (the IP is forgeable);
+    // same answer whether or not the account exists.
+    const account = cleanPhone.toLowerCase();
+    if (
+      !rateLimit(`login:${account}|${clientIp(request)}`, 5, 15 * 60 * 1000) ||
+      !rateLimit(`login:${account}`, 30, 15 * 60 * 1000)
+    ) {
       return NextResponse.json({ error: 'Too many attempts. Please try again in a few minutes.' }, { status: 429 });
     }
 

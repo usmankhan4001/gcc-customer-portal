@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { companies, orders } from '@/lib/db/schema';
 import { sendPushToUser } from '@/lib/push';
@@ -51,7 +51,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
           typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
         paid_at: now,
       })
-      .where(and(eq(orders.id, orderId), ne(orders.payment_status, 'paid')))
+      .where(and(eq(orders.id, orderId), inArray(orders.payment_status, ['unpaid', 'processing', 'failed'])))
       .returning();
 
     if (!order) {

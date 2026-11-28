@@ -5,14 +5,6 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/**': ['./node_modules/pdfkit/**'],
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-    ],
-  },
 };
 
 export default nextConfig;

@@ -95,7 +95,10 @@ export async function POST(request: Request) {
       if (cleanEmail) updateData.email = cleanEmail;
       if (countryOfResidence) updateData.country_of_residence = countryOfResidence;
       if (passwordHash) updateData.password_hash = passwordHash;
-      if (cleanPhone) updateData.whatsapp_number = cleanPhone;
+      // This number is unverified: never let it replace one the account already has.
+      if (cleanPhone && (!user.whatsapp_number || user.whatsapp_number.startsWith('temp_'))) {
+        updateData.whatsapp_number = cleanPhone;
+      }
 
       const [updated] = await db
         .update(users)
