@@ -24,15 +24,6 @@ import {
   evaluateQFZPEligibility,
 } from '@/lib/tools/qfzp-eligibility';
 import {
-  BANK_BASE_ODDS,
-  BANKING_INDUSTRY_OPTIONS,
-  calculateBankingOddsForIndustry,
-  clampOdds,
-  computeBankOdds,
-  getOddsCategory,
-  getTurnoverBonus,
-} from '@/lib/tools/banking-odds';
-import {
   buildPayNowUrl,
   resolveOrderJurisdiction,
   type PayNowCompany,
@@ -321,9 +312,9 @@ describe('Challenger: QFZP Eligibility Adversarial Stress Tests', () => {
       });
       expect(res.isLikelyEligible).toBe(expected);
       if (expected) {
-        expect(res.headline).toContain('0% UAE Corporate Tax');
+        expect(res.headline).toContain('0% on Qualifying Income');
       } else {
-        expect(res.headline).toContain('Standard 9% Rate Applies');
+        expect(res.headline).toContain('Standard 9% Rate Likely Applies');
       }
     }
   });
@@ -342,69 +333,6 @@ describe('Challenger: QFZP Eligibility Adversarial Stress Tests', () => {
       hasSubstance: true,
     });
     expect(unknownRes.isLikelyEligible).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 5. BANKING ODDS ADVERSARIAL STRESS SUITE
-// ---------------------------------------------------------------------------
-describe('Challenger: Banking Odds Adversarial Stress Tests', () => {
-  it('proves turnover bonus boundary intervals', () => {
-    expect(getTurnoverBonus(-100)).toBe(-10);
-    expect(getTurnoverBonus(0)).toBe(-10);
-    expect(getTurnoverBonus(49999.99)).toBe(-10);
-    expect(getTurnoverBonus(50000)).toBe(0);
-    expect(getTurnoverBonus(100000)).toBe(0);
-    expect(getTurnoverBonus(499999.99)).toBe(0);
-    expect(getTurnoverBonus(500000)).toBe(5);
-    expect(getTurnoverBonus(1000000)).toBe(5);
-    expect(getTurnoverBonus(100_000_000)).toBe(5);
-  });
-
-  it('verifies clampOdds strictly enforces [5, 99] for all numerical values', () => {
-    expect(clampOdds(-1000)).toBe(5);
-    expect(clampOdds(0)).toBe(5);
-    expect(clampOdds(4.99)).toBe(5);
-    expect(clampOdds(5)).toBe(5);
-    expect(clampOdds(50)).toBe(50);
-    expect(clampOdds(99)).toBe(99);
-    expect(clampOdds(99.01)).toBe(99);
-    expect(clampOdds(100)).toBe(99);
-    expect(clampOdds(1000)).toBe(99);
-  });
-
-  it('adversarially sweeps combinations: all odds must stay within [5, 99]', () => {
-    const turnovers = [-1000, 0, 10000, 50000, 100000, 500000, 1000000, 50000000];
-    const tiers = ['low', 'medium', 'high'] as const;
-
-    for (const tier of tiers) {
-      for (const to of turnovers) {
-        const results = computeBankOdds(tier, to);
-        expect(results).toHaveLength(4);
-        for (const item of results) {
-          expect(item.odds).toBeGreaterThanOrEqual(5);
-          expect(item.odds).toBeLessThanOrEqual(99);
-          if (item.odds > 80) {
-            expect(item.category).toBe('high');
-            expect(item.label).toBe('High Likelihood');
-          } else if (item.odds > 50) {
-            expect(item.category).toBe('moderate');
-            expect(item.label).toBe('Moderate Odds');
-          } else {
-            expect(item.category).toBe('special');
-            expect(item.label).toBe('Special Approval Needed');
-          }
-        }
-      }
-    }
-  });
-
-  it('handles unknown industry strings by falling back safely to medium risk', () => {
-    const res = calculateBankingOddsForIndustry('Space Tourism', 100000);
-    expect(res).toHaveLength(4);
-    const wio = res.find((r) => r.bank === 'Wio Bank');
-    // medium risk base for Wio is 75 + bonus 0 = 75
-    expect(wio?.odds).toBe(75);
   });
 });
 

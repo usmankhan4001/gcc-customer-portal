@@ -51,11 +51,35 @@ export const CALCULATOR_COUNTRIES = [
 ];
 
 export const CALCULATOR_TARGETS = [
-  { code: 'uae', name: 'UAE' },
+  { code: 'uae', name: 'UAE Free Zone' },
   { code: 'hong_kong', name: 'Hong Kong' },
   { code: 'singapore', name: 'Singapore' },
   { code: 'bvi', name: 'BVI / Offshore Holding' },
 ];
+
+export const CALCULATOR_DISCLAIMER =
+  'Illustration only, not tax, legal or financial advice. The rates are unverified placeholders. Get advice on your own situation before acting.';
+
+// Conditions behind each destination rate above; a 0% is never shown without one.
+const TARGET_CONDITIONS: Record<string, string> = {
+  uae: '0% assumes a Qualifying Free Zone Person earning only qualifying income. Otherwise UAE corporate tax is 9% on profit above AED 375,000.',
+  hong_kong: '8.25% is applied to the whole profit. Local profits are taxed at 8.25% or 16.5% by band; foreign-source profits may be exempt only on conditions.',
+  singapore: '17% headline rate, with no reliefs applied.',
+  bvi: '0% is the local corporate income tax only. Tax in your country of residence may still apply.',
+};
+
+const percent = (rate: number) => `${Number((rate * 100).toFixed(2))}%`;
+
+/** Plain-language assumptions shown with every result. */
+export function calculatorAssumptions(country: string, target: string): string[] {
+  return [
+    `Current country rate used: ${percent(HOME_TAX_RATES[country])}, applied flat to the whole profit (no bands, reliefs, social charges or tax on dividends).`,
+    `Destination rate used: ${percent(JURISDICTION_TAX_RATES[target])}. ${TARGET_CONDITIONS[target] ?? ''}`.trim(),
+    'You genuinely move your tax residency and run the business from the destination. Otherwise your current country may still tax the company or you.',
+    ...(country === 'US' ? ['US citizens and green card holders are generally taxed on worldwide income wherever they live, so the real saving may be far lower or nil.'] : []),
+    'Setup and running costs, exit taxes and VAT are not included.',
+  ];
+}
 
 export interface CalculatorResult {
   savings: number;

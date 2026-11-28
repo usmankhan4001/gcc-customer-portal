@@ -126,7 +126,7 @@ describe('UAE VAT Scorer Pure Logic (Spec 011)', () => {
       expect(VAT_BUSINESS_TYPE_OPTIONS.length).toBe(3);
       expect(VAT_BUSINESS_TYPE_OPTIONS[0]).toEqual({
         value: 'B2B_Foreign',
-        label: 'B2B Foreign Clients (Zero-Rated Export of Services)',
+        label: 'B2B Foreign Clients (exports may be zero-rated, on conditions)',
       });
       expect(VAT_BUSINESS_TYPE_OPTIONS[1]).toEqual({
         value: 'B2B_Local',

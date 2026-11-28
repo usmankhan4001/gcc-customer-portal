@@ -64,7 +64,7 @@ export async function sendWelcomeEmail(
               </p>
             </div>
             <div style="padding:20px 36px;background:#F8FAFC;border-top:1px solid #E2E8F0;text-align:center;">
-              <p style="font-size:12px;color:#64748B;margin:0;">GCC Startup &bull; Global Incorporation &amp; Concierge Banking</p>
+              <p style="font-size:12px;color:#64748B;margin:0;">GCC Startup &bull; Global Incorporation Services</p>
             </div>
           </div>
         </body>
@@ -159,7 +159,7 @@ export async function sendOrderConfirmation(
             <div style="padding:32px;">
               <p style="font-size:16px;color:#0F172A;line-height:1.6;">Hi ${name},</p>
               <p style="font-size:15px;color:#334155;line-height:1.6;">
-                Your payment of <strong>${formattedAmount}</strong> has been received. Our operations team has initiated formation filing.
+                Your payment of <strong>${formattedAmount}</strong> has been received. Filing starts once your required documents are accepted.
               </p>
               <div style="text-align:center;margin:32px 0;">
                 <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://gccstartup.com'}/dashboard"

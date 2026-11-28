@@ -47,8 +47,8 @@ function GoodStandingDocument({
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <Text style={styles.brand}>GCCStartup</Text>
-          <Text style={styles.title}>Certificate of Good Standing</Text>
-          <Text style={styles.subtitle}>Company Status Summary — {new Date().toLocaleDateString()}</Text>
+          <Text style={styles.title}>Company Status Summary</Text>
+          <Text style={styles.subtitle}>From portal records — {new Date().toLocaleDateString()}</Text>
         </View>
 
         <View style={styles.section}>
@@ -65,19 +65,19 @@ function GoodStandingDocument({
           <Text style={styles.sectionTitle}>CURRENT STATUS</Text>
           <View style={{ marginTop: 8, marginBottom: 12 }}>
             <Text style={isActive ? styles.statusBadge : styles.statusOverdue}>
-              {isActive ? '● ACTIVE — IN GOOD STANDING' : '● ' + status.toUpperCase()}
+              {'● ' + status.toUpperCase()}
             </Text>
           </View>
           <Text style={{ fontSize: 10, color: '#5A6178', lineHeight: 1.5 }}>
             {isActive
-              ? `This confirms that ${companyName} is registered and in active status with the relevant authorities as of the date above. The company is compliant with all filing and renewal requirements.`
-              : `This company's status is "${status}". Please contact your account manager for details on required actions to restore good standing.`}
+              ? `GCCStartup records show ${companyName} as active on the date above. This does not confirm registry status or that filings and renewals are up to date.`
+              : `GCCStartup records show this company's status as "${status}". Please contact your account manager for details.`}
           </Text>
         </View>
 
         <Text style={styles.disclaimer}>
-          This is a system-generated summary and does not constitute an official government certificate of good standing.
-          For official documents, please contact your GCCStartup account manager.
+          This is a system-generated summary. It is not a certificate of good standing.
+          For official certificates, please contact your GCCStartup account manager.
         </Text>
 
         <Text style={styles.footer}>
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="good-standing-${company.company_name.replace(/\s+/g, '-').toLowerCase()}.pdf"`,
+      'Content-Disposition': `attachment; filename="status-summary-${company.company_name.replace(/\s+/g, '-').toLowerCase()}.pdf"`,
     },
   });
 }

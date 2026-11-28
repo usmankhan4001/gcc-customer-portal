@@ -58,10 +58,10 @@ describe('QFZP Eligibility Engine', () => {
           expect(result.isLikelyEligible).toBe(expected);
 
           if (expected) {
-            expect(result.headline).toBe('High Likelihood: Eligible for 0% UAE Corporate Tax');
+            expect(result.headline).toBe('May Qualify for 0% on Qualifying Income');
             expect(result.description).toContain('QFZP');
           } else {
-            expect(result.headline).toBe('Standard 9% Rate Applies / Non-Qualifying Activity');
+            expect(result.headline).toBe('Standard 9% Rate Likely Applies');
             expect(result.description).toContain('standard 9% UAE corporate tax rate');
           }
         });
@@ -80,43 +80,43 @@ describe('QFZP Eligibility Engine', () => {
         description: 'Tech business with registered free zone substance',
         input: { activity: 'Tech', hasSubstance: true },
         expectedEligible: true,
-        expectedHeadline: 'High Likelihood: Eligible for 0% UAE Corporate Tax',
+        expectedHeadline: 'May Qualify for 0% on Qualifying Income',
       },
       {
         description: 'Trading business with registered free zone substance',
         input: { activity: 'Trading', hasSubstance: true },
         expectedEligible: true,
-        expectedHeadline: 'High Likelihood: Eligible for 0% UAE Corporate Tax',
+        expectedHeadline: 'May Qualify for 0% on Qualifying Income',
       },
       {
         description: 'Holding / HQ company with registered free zone substance',
         input: { activity: 'Holding', hasSubstance: true },
         expectedEligible: true,
-        expectedHeadline: 'High Likelihood: Eligible for 0% UAE Corporate Tax',
+        expectedHeadline: 'May Qualify for 0% on Qualifying Income',
       },
       {
         description: 'Tech business without registered free zone substance (fails substance requirement)',
         input: { activity: 'Tech', hasSubstance: false },
         expectedEligible: false,
-        expectedHeadline: 'Standard 9% Rate Applies / Non-Qualifying Activity',
+        expectedHeadline: 'Standard 9% Rate Likely Applies',
       },
       {
         description: 'Logistics freight forwarding even with substance (non-qualifying activity)',
         input: { activity: 'Logistics', hasSubstance: true },
         expectedEligible: false,
-        expectedHeadline: 'Standard 9% Rate Applies / Non-Qualifying Activity',
+        expectedHeadline: 'Standard 9% Rate Likely Applies',
       },
       {
         description: 'Direct mainland UAE B2C retail with substance (explicitly excluded activity)',
         input: { activity: 'Excluded', hasSubstance: true },
         expectedEligible: false,
-        expectedHeadline: 'Standard 9% Rate Applies / Non-Qualifying Activity',
+        expectedHeadline: 'Standard 9% Rate Likely Applies',
       },
       {
         description: 'Direct mainland UAE B2C retail without substance (excluded and no substance)',
         input: { activity: 'Excluded', hasSubstance: false },
         expectedEligible: false,
-        expectedHeadline: 'Standard 9% Rate Applies / Non-Qualifying Activity',
+        expectedHeadline: 'Standard 9% Rate Likely Applies',
       },
     ];
 

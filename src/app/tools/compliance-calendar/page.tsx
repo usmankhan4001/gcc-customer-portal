@@ -8,9 +8,8 @@ import ContactCaptureGate from '@/components/portal/ContactCaptureGate';
 import s from '../tools.module.css';
 
 const STATUS_BADGES = {
-  Pending: 'badge-neutral',
   Upcoming: 'badge-accent',
-  'Action Required': 'badge-danger',
+  'Due soon': 'badge-danger',
 };
 
 export default function ComplianceCalendar() {
@@ -31,7 +30,7 @@ export default function ComplianceCalendar() {
     <>
       <BannerHeader
         title="Compliance Calendar"
-        subtitle="Select your company incorporation or target license date to calculate all UAE statutory deadlines."
+        subtitle="Enter your UAE company formation or planned licence date to estimate upcoming dates."
       />
 
       <main className={`wrap ${s.main}`}>
@@ -61,7 +60,7 @@ export default function ComplianceCalendar() {
             <div className="card admin-table-card">
               <div className={s.row} style={{ marginBottom: 'var(--space-4)' }}>
                 <div>
-                  <h2 className={s.h2}>Upcoming UAE statutory deadlines</h2>
+                  <h2 className={s.h2}>Estimated upcoming UAE dates</h2>
                   <p className={s.muted}>Based on license date: {formationDate}</p>
                 </div>
                 <button type="button" onClick={handlePrint} className={`btn btn-outline ${s.noPrint}`}>
@@ -74,7 +73,7 @@ export default function ComplianceCalendar() {
                   <thead>
                     <tr>
                       <th>Compliance requirement</th>
-                      <th>Statutory deadline</th>
+                      <th>Estimated date</th>
                       <th>Status</th>
                     </tr>
                   </thead>
@@ -92,7 +91,7 @@ export default function ComplianceCalendar() {
                 </table>
               </div>
               <p className={s.muted} style={{ marginTop: 'var(--space-3)' }}>
-                Note: Estimates based on UAE Federal Tax Authority (FTA) and Ministry of Economy timelines.
+                These are estimates from today, using simplified rules we have not verified. They assume a 12-month financial year from the formation date. Registration dates that have already passed and VAT (which depends on turnover) are not shown. Confirm every date with the authority or your adviser.
               </p>
             </div>
 

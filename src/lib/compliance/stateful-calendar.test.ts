@@ -75,7 +75,7 @@ describe('Jurisdiction Normalization', () => {
 
 describe('AC1: Statutory Calculations Across All 6 Jurisdictions', () => {
   // 1. UAE
-  it('computes UAE deadlines (Trade License, Corporate Tax, ESR Notification & Report)', () => {
+  it('computes UAE deadlines (Trade License, Corporate Tax)', () => {
     const deadlines = calculateStatutoryDeadlines({
       jurisdiction: 'uae',
       incorporationDate: '2024-03-15',
@@ -87,8 +87,7 @@ describe('AC1: Statutory Calculations Across All 6 Jurisdictions', () => {
     const ids = deadlines.map((d) => d.id);
     expect(ids).toContain('uae-trade-license-renewal');
     expect(ids).toContain('uae-corporate-tax-return');
-    expect(ids).toContain('uae-esr-notification');
-    expect(ids).toContain('uae-esr-report');
+    expect(ids.filter((id) => id.includes('esr'))).toEqual([]);
 
     // License renewal: 12 months from inc = 2025-03-15
     const license = deadlines.find((d) => d.id === 'uae-trade-license-renewal')!;
@@ -101,15 +100,31 @@ describe('AC1: Statutory Calculations Across All 6 Jurisdictions', () => {
     expect(ct.deadlineDate).toBe('2025-09-30');
     expect(ct.filingAuthority).toContain('Federal Tax Authority');
     expect(ct.penaltyExplanation).toContain('AED 10,000');
-
-    // ESR Notification: 6 months post FYE = 2025-06-30
-    const esrNotif = deadlines.find((d) => d.id === 'uae-esr-notification')!;
-    expect(esrNotif.deadlineDate).toBe('2025-06-30');
-
-    // ESR Report: 12 months post FYE = 2025-12-31
-    const esrReport = deadlines.find((d) => d.id === 'uae-esr-report')!;
-    expect(esrReport.deadlineDate).toBe('2025-12-31');
   });
+
+  it.each([
+    // [incorporated, reference date, first allowed UAE corporate tax return date]
+    ['2019-03-01', '2021-01-01', '2025-09-30'], // 2024 is the first calendar year starting after 1 June 2023
+    ['2023-07-01', '2023-08-01', '2024-09-30'], // short first period starting after the rule
+  ])('UAE corporate tax: incorporated %s, as of %s, is due %s', (incorporationDate, referenceDate, due) => {
+    const ct = calculateStatutoryDeadlines({ jurisdiction: 'uae', incorporationDate, referenceDate, fiscalYearEnd: '12-31' })
+      .find((d) => d.id === 'uae-corporate-tax-return');
+    expect(ct?.deadlineDate).toBe(due);
+  });
+
+  it.each(['uae', 'hong-kong', 'singapore', 'bahrain', 'ireland', 'bvi', 'cayman'])(
+    '%s: no deadline falls before incorporation',
+    (jurisdiction) => {
+      const items = calculateStatutoryDeadlines({
+        jurisdiction,
+        incorporationDate: '2026-10-01',
+        referenceDate: '2026-11-28',
+        fiscalYearEnd: '03-31',
+        isVatRegistered: true,
+      });
+      expect(items.every((d) => d.deadlineDate >= '2026-10-01')).toBe(true);
+    }
+  );
 
   // 2. Hong Kong
   it('computes Hong Kong statutory deadlines (NAR1, BRC, BIR51)', () => {

@@ -6,6 +6,8 @@ import BannerHeader from '@/components/portal/BannerHeader';
 import { ArrowRight, CircleNotch, TrendDown } from '@phosphor-icons/react';
 import {
   CALCULATOR_COUNTRIES,
+  CALCULATOR_DISCLAIMER,
+  calculatorAssumptions,
   CALCULATOR_TARGETS,
   mapCalculatorResponse,
   type CalculatorResult,
@@ -114,7 +116,7 @@ export default function TaxCalculator() {
             <div className="admin-form-actions">
               <button type="submit" disabled={loading || !annualProfit} className="btn btn-primary">
                 {loading ? <CircleNotch className={s.spin} /> : <TrendDown />}
-                {loading ? 'Calculating taxes…' : 'Calculate potential savings'}
+                {loading ? 'Calculating taxes…' : 'Compare estimated tax'}
               </button>
             </div>
           </form>
@@ -126,9 +128,9 @@ export default function TaxCalculator() {
           {result && (
             <>
               <div className="card">
-                <span className={s.metricLabel}>Estimated annual tax savings</span>
-                <div className={s.hero}>{fmtUSD(result.savings)}</div>
-                <p className={s.muted}>Per year retained in your business treasury</p>
+                <span className={s.metricLabel}>Illustrative annual tax difference</span>
+                <div className={s.hero}>{result.savings > 0 ? fmtUSD(result.savings) : 'No saving'}</div>
+                <p className={s.muted}>Per year, only if every assumption below holds</p>
               </div>
 
               <div className={`admin-metrics-grid ${s.metrics}`}>
@@ -142,10 +144,20 @@ export default function TaxCalculator() {
                 </div>
               </div>
 
+              <div className="card">
+                <h2 className={s.h3}>Assumptions</h2>
+                <ul className={s.body}>
+                  {calculatorAssumptions(countryResidence, targetJurisdiction).map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+                <p className={s.muted}>{CALCULATOR_DISCLAIMER}</p>
+              </div>
+
               <div className={`card ${s.row}`}>
                 <div>
-                  <h2 className={s.h3}>Form a tax-optimized entity</h2>
-                  <p className={s.muted}>Fast-track incorporation in 3–5 working days</p>
+                  <h2 className={s.h3}>Set up a company</h2>
+                  <p className={s.muted}>Timelines depend on the jurisdiction, your documents and registry checks.</p>
                 </div>
                 <Link href="/services" className={s.link}>
                   View packages <ArrowRight size={16} />

@@ -57,7 +57,7 @@ export default function JurisdictionQuiz() {
 
   return (
     <>
-      <BannerHeader title="Jurisdiction Fit Quiz" subtitle="Answer 4 quick questions to reveal your optimal global incorporation structure." />
+      <BannerHeader title="Jurisdiction Fit Quiz" subtitle="Answer 4 quick questions to see which jurisdictions may fit your business." />
 
       <main className={`wrap ${s.main}`}>
         <div className={`${s.stack} ${s.narrow}`}>
@@ -103,7 +103,7 @@ export default function JurisdictionQuiz() {
             <div className="admin-form-actions">
               <button type="submit" disabled={loading} className="btn btn-primary">
                 {loading ? <CircleNotch className={s.spin} /> : <Sparkle />}
-                {loading ? 'Analyzing jurisdictions…' : 'Find my optimal jurisdiction'}
+                {loading ? 'Analyzing jurisdictions…' : 'Show matching jurisdictions'}
               </button>
             </div>
           </form>
@@ -139,7 +139,7 @@ export default function JurisdictionQuiz() {
                     <strong>{rec.corporateTaxRate}</strong>
                   </div>
                   <div className={s.cell}>
-                    <span className={s.metricLabel}>Formation speed</span>
+                    <span className={s.metricLabel}>Formation speed (indicative)</span>
                     <strong>{rec.timelineDays}</strong>
                   </div>
                 </div>
@@ -149,6 +149,10 @@ export default function JurisdictionQuiz() {
                 </Link>
               </div>
             ))}
+
+            <p className={s.muted}>
+              The fit score is a simple rules-based match, not a probability. Tax rates depend on conditions and timelines depend on your documents, identity checks and the registry. Banks decide on account applications.
+            </p>
 
             <ContactCaptureGate
               sourceTool="jurisdiction_quiz"

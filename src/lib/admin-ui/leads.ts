@@ -5,6 +5,7 @@ export interface Badge {
 
 const SOURCE_LABELS: Record<string, string> = {
   tax_calculator: 'Tax Calculator',
+  // Removed tools: labels stay so leads captured earlier still read well.
   banking_odds: 'Banking Odds',
   nda_generator: 'NDA Generator',
   jurisdiction_quiz: 'Jurisdiction Fit Quiz',

@@ -24,10 +24,10 @@ import CountrySelect from '@/components/ui/CountrySelect';
 
 const OBJECTIVES = [
   { value: 'company_registration', label: 'Register a New Company', desc: 'Full formation in UAE, Hong Kong, Singapore, Bahrain & more', icon: Buildings },
-  { value: 'tax_optimization', label: 'Tax Optimization / Relocation', desc: '0% corporate tax structures & physical GCC relocation', icon: TrendUp },
-  { value: 'banking_access', label: 'Open a Bank Account', desc: 'Tier-1 corporate & multi-currency accounts for existing entities', icon: Bank },
+  { value: 'tax_optimization', label: 'Tax Optimization / Relocation', desc: 'Legal tax planning and genuine physical relocation', icon: TrendUp },
+  { value: 'banking_access', label: 'Open a Bank Account', desc: 'Applications for corporate and multi-currency accounts. The bank decides', icon: Bank },
   { value: 'bookkeeping', label: 'Bookkeeping & Tax Accounting', desc: 'I already have a company and need ongoing compliance support', icon: ShieldCheck },
-  { value: 'privacy', label: 'Asset Protection & Privacy', desc: 'Nominee directorships & discrete holding structures', icon: EyeSlash },
+  { value: 'privacy', label: 'Asset Protection & Privacy', desc: 'Holding structures and nominee directors. Banks and authorities still see you as the owner', icon: EyeSlash },
   { value: 'exploring', label: 'Just Exploring Options', desc: 'Evaluating the best jurisdiction for my business model', icon: Compass },
 ];
 
