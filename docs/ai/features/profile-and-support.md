@@ -61,3 +61,6 @@ Editable profile: add `PATCH /api/profile` verifying `gcc_session` via `verifyTo
 
 ## Related features
 [web-push](web-push.md), [password-login-logout](password-login-logout.md), [session-and-route-guard](session-and-route-guard.md), [whatsapp-outbound](whatsapp-outbound.md), [client-dashboard](client-dashboard.md)
+
+## Update (spec 025, 2026-11-30)
+The profile page also has alert choices, app devices and links to the privacy page and [account deletion](account-deletion.md). The push toggle works once keys are set.
