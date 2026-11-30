@@ -20,7 +20,7 @@ A client picks a package at `/start/<jurisdiction>`, signs in, gives their detai
 - Acceptance of terms and engagement agreement is written to `user_consents` (with `TERMS_VERSION`, order id, IP, user agent) before the Stripe session is created.
 - A restricted-industry "yes" writes an audit row and stops; nothing is created or charged.
 - Retrying a quote reuses the order and first expires the earlier Stripe session; a completed session blocks the retry.
-- Webhook: order, company, audit rows and notification commit in one transaction; delivery happens after. A failed or expired session only affects the order's current session.
+- Webhook: order, company, audit rows and notification commit in one transaction; delivery happens after. A failed or expired session only affects the order's current session. Renewal orders and the other payment events: [stripe-webhook](stripe-webhook.md).
 - Invoice: paid orders only, generated on request, download audited. Issuer details come from env, otherwise a visible placeholder.
 - Names can be sent or corrected only in `order_confirmed`, `documents_under_review`, `kyc_pending`.
 

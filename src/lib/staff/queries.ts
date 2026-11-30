@@ -1,8 +1,8 @@
 import { and, count, desc, eq, gte, inArray, isNotNull, lt, lte, min, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/lib/db';
-import { auditEvents, companies, documents, leads, orders, renewals, users } from '@/lib/db/schema';
-import { accessFor } from './roles';
+import { auditEvents, companies, documents, leads, notifications, orders, renewals, users } from '@/lib/db/schema';
+import { accessFor, canOnClient } from './roles';
 import type { StaffSession } from './session';
 
 /** A finished or ended company stops counting as "open work". */
@@ -79,6 +79,50 @@ export async function companyList(staff: StaffSession, opts: CompanyFilter = {})
   return rows;
 }
 
+export const FAILED_MESSAGE_DAYS = 30;
+
+/** A message names the company it is about in its link or its once-only key. */
+export const messageMentions = (m: { link_url: string | null; dedupe_key: string | null }, companyId: string) =>
+  !!m.link_url?.includes(companyId) || !!m.dedupe_key?.includes(companyId);
+
+/**
+ * Messages to clients where email, WhatsApp or push failed in the last 30 days, newest first. A VA gets only
+ * those about a company assigned to them.
+ * shortcut: nothing is retried or dismissed, so a failure leaves the list only by ageing out (500 at most).
+ */
+export async function failedMessages(staff: StaffSession) {
+  const scope = accessFor(staff.dbRole, 'clients.view');
+  if (!scope) return [];
+  const mine = (
+    await db
+      .select({ id: companies.id, userId: companies.user_id, name: companies.company_name, assignedTo: companies.assigned_to })
+      .from(companies)
+      .where(companyScope(staff))
+  ).filter((c) => canOnClient(staff.dbRole, 'clients.view', staff.userId, c.assignedTo));
+  if (scope === 'assigned' && !mine.length) return [];
+
+  const rows = await db
+    .select({ message: notifications, clientName: users.full_name, clientEmail: users.email })
+    .from(notifications)
+    .innerJoin(users, eq(notifications.user_id, users.id))
+    .where(
+      and(
+        eq(users.role, 'client'),
+        gte(notifications.created_at, ago(FAILED_MESSAGE_DAYS)),
+        or(eq(notifications.email_status, 'failed'), eq(notifications.whatsapp_status, 'failed'), eq(notifications.push_status, 'failed')),
+        scope === 'assigned' ? inArray(notifications.user_id, mine.map((c) => c.userId)) : undefined,
+      ),
+    )
+    .orderBy(desc(notifications.created_at))
+    .limit(500);
+  return rows
+    .map((r) => ({
+      ...r,
+      company: mine.find((c) => c.userId === r.message.user_id && messageMentions(r.message, c.id)) ?? null,
+    }))
+    .filter((r) => scope === 'all' || r.company);
+}
+
 /** The counts behind the attention cards. Scoped, so a VA's numbers are only their own clients. */
 export async function attentionCounts(staff: StaffSession) {
   const scope = companyScope(staff);
@@ -110,6 +154,7 @@ export async function attentionCounts(staff: StaffSession) {
     signaturesPending: await one(eq(companies.stage, 'signatures_pending')),
     bankKycPending: await one(eq(companies.bank_stage, 'provider_kyc_required')),
     renewalsDue30: renewalsDue.n,
+    messagesFailed: (await failedMessages(staff)).length,
   };
 }
 

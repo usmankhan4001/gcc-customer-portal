@@ -2,6 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { RENEWAL_TYPES, type RenewalType } from '@/lib/admin-ui/renewals';
+import { parsePriceToCents } from '@/lib/catalog/admin';
 import { CUSTOM_PREFIX, type ChecklistItem } from '@/lib/catalog/checklist';
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -80,6 +81,13 @@ export function parseStaffMessage(body: Record<string, unknown>): Parsed<StaffMe
 
 export function parseRenewalType(v: unknown): RenewalType | null {
   return RENEWAL_TYPES.find((t) => t === v) ?? null;
+}
+
+/** The renewal fee typed in dollars, as cents. Empty = not known yet. Stripe charges nothing under USD 0.50. */
+export function parseRenewalFee(v: unknown): Parsed<number | null> {
+  const p = parsePriceToCents(v);
+  if (p.ok && p.value !== null && p.value < 50) return no('The fee must be at least USD 0.50. Leave it empty if it is not known.');
+  return p;
 }
 
 /** A past date is allowed (an overdue renewal is real); a far-off one is almost always a typing mistake. */

@@ -11,15 +11,19 @@ import { DeliverableUpload } from '@/components/admin/DeliverableUpload';
 import { DocumentRequestForm } from '@/components/admin/DocumentRequestForm';
 import { MessageForm } from '@/components/admin/MessageForm';
 import { RenewalActions, RenewalAddForm } from '@/components/admin/RenewalForms';
-import { deliveryLabel, RENEWAL_STATUS_LABEL, renewalName, type RenewalType } from '@/lib/admin-ui/renewals';
+import { EstimateControl } from '@/components/admin/EstimateControl';
+import { KycControl } from '@/components/admin/KycControl';
+import { deliveryLabel, RENEWAL_STATUS_LABEL, renewalName } from '@/lib/admin-ui/renewals';
 import { CHECKLIST_LABEL } from '@/lib/catalog/checklist';
 import { loadChecklist } from '@/lib/catalog/load-checklist';
 import { db } from '@/lib/db';
 import { companies, documentRequests, documents, notifications, orders, renewals, users } from '@/lib/db/schema';
 import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient, STAFF_ROLES } from '@/lib/staff/roles';
-import { auditFor } from '@/lib/staff/queries';
+import { auditFor, CLOSED_STAGES } from '@/lib/staff/queries';
+import { describeEvent } from '@/lib/staff/timeline';
 import { COMPANY_STAGES, capabilityForMove, STAGE_LABEL } from '@/lib/staff/stages';
+import { formatMoney } from '@/lib/catalog/quote';
 import { REVIEW_LABEL } from '@/lib/staff/documents';
 import { BANK_LABEL, formatDate, formatDateTime, stageBadgeClass, stageLabel, TIER_LABEL, WAITING_LABEL } from '@/lib/staff/ui';
 
@@ -33,57 +37,6 @@ const TABS = [
   { key: 'messages', label: 'Messages' },
   { key: 'renewals', label: 'Renewals' },
 ] as const;
-
-/** One audit row as a sentence a person can read. */
-function describe(action: string, d: Record<string, unknown> | null): string {
-  const x = d ?? {};
-  switch (action) {
-    case 'stage.changed':
-      return `Stage ${stageLabel(String(x.from))} → ${stageLabel(String(x.to))}${x.reason ? ` (${x.reason})` : ''}`;
-    case 'company.hold':
-      return `Put on hold, waiting on ${WAITING_LABEL[String(x.waitingOn)] ?? x.waitingOn}: ${x.reason}`;
-    case 'company.hold_released':
-      return 'Hold released';
-    case 'company.assigned':
-      return x.to ? 'Assigned to a staff member' : 'Unassigned';
-    case 'document.accepted':
-      return `Accepted ${x.fileName}`;
-    case 'document.rejected':
-      return `Rejected ${x.fileName}: ${x.reason}`;
-    case 'document.viewed':
-      return `Viewed ${x.fileName}`;
-    case 'document.requested':
-      return `Requested "${x.label}" by ${formatDate(String(x.dueDate))}`;
-    case 'message.sent':
-      return `Message to the client: ${x.title}`;
-    case 'renewal.added':
-      return `Added ${renewalName(x.type as RenewalType)} due ${formatDate(String(x.dueDate))}`;
-    case 'renewal.updated':
-      return `Renewal changed from ${RENEWAL_STATUS_LABEL[String(x.from)] ?? x.from} to ${RENEWAL_STATUS_LABEL[String(x.to)] ?? x.to}`;
-    case 'reminder.sent':
-      return `Reminder to the client: ${x.title}`;
-    case 'document.uploaded':
-      return `Uploaded ${x.fileName}`;
-    case 'document.downloaded':
-      return `Downloaded ${x.fileName}`;
-    case 'document.shared':
-      return `Created a share link for ${x.fileName}`;
-    case 'bank.stage_changed':
-      return `Bank stage ${x.from ? BANK_LABEL[String(x.from)] : 'Not started'} → ${BANK_LABEL[String(x.to)]}${x.reason ? ` (${x.reason})` : ''}`;
-    case 'bank.ownership_confirmed':
-      return 'Confirmed bank ownership details match the verified identity';
-    case 'bank.ops_review':
-      return 'Recorded the Operations review before bank submission';
-    case 'order.terms_accepted':
-      return `Client accepted the terms and engagement agreement (version ${x.termsVersion})`;
-    case 'company.details_submitted':
-      return `Client gave the company name options: ${(Array.isArray(x.names) ? x.names : []).join(', ')}`;
-    case 'invoice.downloaded':
-      return `Downloaded invoice ${x.number}`;
-    default:
-      return action;
-  }
-}
 
 export default async function CompanyRecordPage({
   params,
@@ -159,6 +112,7 @@ export default async function CompanyRecordPage({
         subtitle={`${c.company_name} · ${c.jurisdiction} · ${TIER_LABEL[c.tier] ?? c.tier}`}
         backHref="/admin/companies"
         backLabel="Clients & Companies"
+        actions={<Link href={`/admin/clients/${c.user_id}`} className="btn">Client record, notes and tasks</Link>}
       />
 
       <div className="admin-metrics-grid" style={{ marginBottom: 'var(--space-6)' }}>
@@ -170,6 +124,14 @@ export default async function CompanyRecordPage({
             <AssignControl companyId={id} assignedTo={c.assigned_to} staff={staffList.map((s) => ({ id: s.id, name: s.name ?? s.email ?? 'Staff' }))} />
           ) : (
             assignedName ?? (c.assigned_to === staff.userId ? 'You' : 'Assigned')
+          )}
+        </div>
+        <div className="card">
+          <div className="admin-attention-label">Estimated completion</div>
+          {paid && !(CLOSED_STAGES as readonly string[]).includes(c.stage) && canOnClient(staff.dbRole, 'stage.change', staff.userId, c.assigned_to) ? (
+            <EstimateControl key={c.estimated_completion_at?.getTime() ?? 'none'} companyId={id} date={c.estimated_completion_at?.toISOString().slice(0, 10) ?? ''} />
+          ) : (
+            formatDate(c.estimated_completion_at)
           )}
         </div>
         <div className="card"><div className="admin-attention-label">Next action</div>{c.next_action ?? (next ? `Move to ${STAGE_LABEL[next]}` : 'Done')}<div>{c.next_due_at ? `Due ${formatDate(c.next_due_at)}` : ''}</div></div>
@@ -198,7 +160,7 @@ export default async function CompanyRecordPage({
                         <tr key={e.id}>
                           <td>{formatDateTime(e.created_at)}</td>
                           <td>{e.actor_name ?? 'System'}</td>
-                          <td>{describe(e.action, e.details as Record<string, unknown> | null)}</td>
+                          <td>{describeEvent(e.action, e.details)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -206,6 +168,10 @@ export default async function CompanyRecordPage({
                 </div>
               )}
             </div>
+          )}
+
+          {tab === 'documents' && open && mayDoc('documents.review') && (
+            <KycControl companyId={id} completed={c.official_kyc_completed} reference={c.official_kyc_reference} />
           )}
 
           {tab === 'documents' && open && mayDoc('documents.review') && (
@@ -326,24 +292,27 @@ export default async function CompanyRecordPage({
 
           {tab === 'renewals' && (
             <>
-              {mayRenew && <RenewalAddForm companyId={id} />}
+              {mayRenew && <RenewalAddForm companyId={id} canPrice={can(staff.dbRole, 'prices.edit')} />}
               <div className="admin-table-card">
                 {companyRenewals.length === 0 ? (
                   <div className="cl-empty"><p>No renewals recorded.</p></div>
                 ) : (
                   <div className="admin-table-wrap">
                     <table className="admin-table">
-                      <thead><tr><th>Renewal</th><th>Due</th><th>Status</th>{mayRenew && <th className="is-right">Actions</th>}</tr></thead>
+                      <thead><tr><th>Renewal</th><th>Due</th><th>Fee</th><th>Status</th>{mayRenew && <th className="is-right">Actions</th>}</tr></thead>
                       <tbody>
                         {companyRenewals.map((r) => (
                           <tr key={r.id}>
                             <td><strong>{renewalName(r.renewal_type)}</strong> {r.renewal_year}</td>
                             <td>{formatDate(r.due_date)}</td>
+                            <td>{r.fee_cents ? formatMoney(r.fee_cents, 'usd') : 'Not set'}</td>
                             <td>{RENEWAL_STATUS_LABEL[r.status]}</td>
                             {mayRenew && (
                               <td className="is-right">
                                 <RenewalActions
-                                  key={`${r.status}:${r.due_date.getTime()}`}
+                                  key={`${r.status}:${r.due_date.getTime()}:${r.fee_cents}`}
+                                  fee={r.fee_cents ? (r.fee_cents / 100).toFixed(2) : ''}
+                                  canPrice={can(staff.dbRole, 'prices.edit')}
                                   renewalId={r.id}
                                   status={r.status}
                                   dueDate={r.due_date.toISOString().slice(0, 10)}

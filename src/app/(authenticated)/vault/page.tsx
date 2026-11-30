@@ -1,13 +1,15 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import BannerHeader from '@/components/portal/BannerHeader';
 import VaultUploader from '@/components/portal/VaultUploader';
 import DocumentLocker, { DownloadAction } from '@/components/portal/DocumentLocker';
+import ShareLinks from '@/components/portal/ShareLinks';
+import { lockerLimitsFor } from '@/lib/vault/tier';
 import { finishedFolders } from '@/lib/vault/finished';
 import { formatDate } from '@/lib/staff/ui';
 import { shownStatus } from '@/lib/staff/stages';
 import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
-import { documents, type Document } from '@/lib/db/schema';
+import { documents, shareableLinks, type Document } from '@/lib/db/schema';
 import CompanySwitcher from '@/components/portal/CompanySwitcher';
 import DocumentChecklist from '@/components/portal/DocumentChecklist';
 import { loadChecklist } from '@/lib/catalog/load-checklist';
@@ -53,6 +55,29 @@ export default async function Vault({ searchParams }: { searchParams: Promise<{ 
   // For an older company the client uploads against its requested documents, which carry the company.
   const generalUpload = !company || company.id === mine[0].id;
   const checklist = company && !generalUpload ? await loadChecklist(db, company) : [];
+
+  // 3. Share links that still work, so they can be withdrawn
+  const links = session
+    ? await db
+        .select()
+        .from(shareableLinks)
+        .where(and(eq(shareableLinks.created_by, session.userId), eq(shareableLinks.revoked, false), gt(shareableLinks.expires_at, new Date())))
+        .orderBy(desc(shareableLinks.created_at))
+    : [];
+  const linkedIds = links.flatMap((l) => l.pack_document_ids ?? [l.document_id]);
+  // Not `rows`: a link may point at a file that has since been replaced.
+  const linked = linkedIds.length
+    ? await db.select({ id: documents.id, name: documents.file_name, company_id: documents.company_id }).from(documents).where(inArray(documents.id, linkedIds))
+    : [];
+  const filesOf = (l: (typeof links)[number]) => (l.pack_document_ids ?? [l.document_id]).map((id) => linked.find((d) => d.id === id));
+  // A link is listed with the company its files belong to; one holding unlinked or unknown files is always listed.
+  const shownLinks = links.filter((l) => filesOf(l).some((d) => !d || isUnlinked(d, companyIds) || d.company_id === company?.id));
+  const activeLinks = shownLinks.map((l) => ({
+    id: l.id,
+    title: filesOf(l).map((d) => d?.name ?? 'Document').join(', '),
+    detail: `Expires ${formatDate(l.expires_at)} · opened ${l.access_count} ${l.access_count === 1 ? 'time' : 'times'}${l.password_hash ? ' · password protected' : ''}`,
+  }));
+  const maxPack = session ? (await lockerLimitsFor(session.userId)).maxPackDocuments : 1;
 
   const finished = finishedFolders(rows);
   const kycCompleted = company?.official_kyc_completed ?? false;
@@ -122,7 +147,10 @@ export default async function Vault({ searchParams }: { searchParams: Promise<{ 
           jurisdiction={company?.jurisdiction ?? 'uae'}
           companyName={company?.company_name}
           expectEssentials={!!company && shownStatus(company) === 'active'}
+          maxPack={maxPack}
         />
+
+        <ShareLinks links={activeLinks} />
 
         {unlinked.length > 0 && (
           <section className="card" aria-labelledby="unlinked-heading">

@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { companies, notifications, renewals, users } from '@/lib/db/schema';
 import { canRemind, deliveryLabel, dueBadge, parseWindow, RENEWAL_STATUS_LABEL, RENEWAL_WINDOWS, renewalName } from '@/lib/admin-ui/renewals';
 import { daysUntilDue } from '@/lib/notify/due';
+import { formatMoney } from '@/lib/catalog/quote';
 import { requireStaff } from '@/lib/staff/session';
 import { can, canOnClient } from '@/lib/staff/roles';
 import { companyScope } from '@/lib/staff/queries';
@@ -105,7 +106,10 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
                         {formatDate(renewal.due_date)}
                         {renewal.status !== 'paid' && <div><span className={badge.cls}>{badge.label}</span></div>}
                       </td>
-                      <td className="hide-phone">{RENEWAL_STATUS_LABEL[renewal.status]}</td>
+                      <td className="hide-phone">
+                        {RENEWAL_STATUS_LABEL[renewal.status]}
+                        <div>{renewal.fee_cents ? formatMoney(renewal.fee_cents, 'usd') : 'Fee not set'}</div>
+                      </td>
                       <td className="hide-phone">
                         {sent.length === 0 ? (
                           'None'

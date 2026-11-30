@@ -1,12 +1,16 @@
 export interface PayNowOrder {
   id: string;
   company_id?: string | null;
+  order_type?: string | null;
 }
 
 export interface PayNowCompany {
   id: string;
   jurisdiction?: string | null;
 }
+
+/** An unpaid order, or one whose checkout failed or expired, can still be paid. */
+export const canPay = (paymentStatus: string) => paymentStatus === 'unpaid' || paymentStatus === 'failed';
 
 /**
  * Resolves the jurisdiction slug for an order.
@@ -40,13 +44,17 @@ export function resolveOrderJurisdiction(
 /**
  * Builds the Pay Now checkout URL for an unpaid order.
  * Uses the jurisdiction identifier (e.g. 'uae', 'hong-kong', 'singapore')
- * and returns `/checkout/${jurisdiction}`.
+ * and returns `/checkout/${jurisdiction}`. A renewal is paid from the company's renewals block instead.
  * The order ID is never used in the checkout URL.
+ * Given the order's own unexpired quote, the client goes back to its payment step, which reuses the same order.
  */
 export function buildPayNowUrl(
   order: PayNowOrder,
-  companyOrList?: PayNowCompany | PayNowCompany[] | null
+  companyOrList?: PayNowCompany | PayNowCompany[] | null,
+  quote?: { id: string; jurisdiction: string }
 ): string {
+  if (order.order_type === 'renewal') return `/dashboard?company=${order.company_id}#renewal-payments`;
+  if (quote) return `/start/${encodeURIComponent(quote.jurisdiction)}/order?quote=${encodeURIComponent(quote.id)}`;
   const jurisdiction = resolveOrderJurisdiction(order, companyOrList);
   return `/checkout/${encodeURIComponent(jurisdiction.toLowerCase())}`;
 }

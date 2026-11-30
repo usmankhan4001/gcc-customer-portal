@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { companies, orders } from '@/lib/db/schema';
 import { sendPushToUser } from '@/lib/push';
@@ -11,6 +11,9 @@ import { stageMessage } from '@/lib/notify/events';
 import { deliverClientMessage, queueClientMessage } from '@/lib/notify/send';
 import { captureServerEvent } from '@/lib/posthog-server';
 import { claimWebhookEvent, releaseWebhookEvent } from '@/lib/webhook-dedupe';
+import { emailPaymentAlert, raisePaymentTask } from '@/lib/billing/alerts';
+import { settleRenewal } from '@/lib/billing/renewal';
+import { formatMoney } from '@/lib/catalog/quote';
 
 let _stripe: Stripe | null = null;
 function getStripe(): Stripe {
@@ -32,6 +35,15 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
 
   if (!orderId || !companyId) {
     console.error('[webhooks/stripe] Missing order_id or company_id in session metadata');
+    return;
+  }
+
+  // A delayed payment method reports "completed" before the money arrives; async_payment_succeeded follows.
+  if (session.payment_status === 'unpaid') {
+    await db
+      .update(orders)
+      .set({ payment_status: 'processing' })
+      .where(and(eq(orders.id, orderId), eq(orders.stripe_session_id, session.id), inArray(orders.payment_status, ['unpaid', 'failed'])));
     return;
   }
 
@@ -58,6 +70,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
       console.log(`[webhooks/stripe] Order ${orderId} already paid or not found - no side effects`);
       return null;
     }
+    if (order.order_type === 'renewal') return { renewal: await settleRenewal(tx, order, now) };
 
     // Payment makes the application: only a company still at 'lead' (unpaid) moves on, so this can never move a case
     // backwards. It starts at Order confirmed and goes to the Incorporation VA with the least open work.
@@ -98,6 +111,15 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
     return { order, company, delivery };
   });
   if (!paid) return;
+  if (paid.renewal) {
+    const { userId, delivery, alert } = paid.renewal;
+    if (delivery) {
+      await deliverClientMessage(delivery);
+      await sendPushToUser(userId, { title: delivery.message.title, body: delivery.message.message, url: '/dashboard' }).catch(() => undefined);
+    }
+    await emailPaymentAlert(alert);
+    return;
+  }
   const { order, company, delivery } = paid;
 
   // Sent after the commit: a delivery failure is recorded on the notification and never undoes the payment.
@@ -115,15 +137,123 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session): Promis
   console.log(`[webhooks/stripe] Order ${orderId} processed successfully`);
 }
 
-// Abandoned or failed checkouts: mark the still-unpaid order; never touch a paid one.
-async function handleCheckoutFailed(session: Stripe.Checkout.Session): Promise<void> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type FailureKind = 'expired' | 'delayed_failed' | 'declined';
+
+const FAILURE_TITLE: Record<FailureKind, string> = {
+  expired: 'checkout expired unpaid',
+  delayed_failed: 'payment failed',
+  declined: 'card payment declined',
+};
+
+// The order (and its renewal) stays open. Staff hear about every failed renewal payment, and about failed
+// formation payments except a checkout that was simply abandoned.
+async function reportFailure(tx: Tx, order: typeof orders.$inferSelect, kind: FailureKind, key: string, reason?: string) {
+  await recordAudit(tx, SYSTEM_ACTOR, {
+    action: 'order.payment_failed',
+    entityType: 'order',
+    entityId: order.id,
+    companyId: order.company_id,
+    details: { kind, ...(reason ? { reason } : {}) },
+  });
+  if (kind === 'expired' && order.order_type !== 'renewal') return null;
+  const what = order.order_type === 'renewal' ? 'Renewal' : 'Order';
+  return raisePaymentTask(tx, {
+    key,
+    title: `${what} ${FAILURE_TITLE[kind]}`,
+    notes: `${formatMoney(order.amount_total, order.currency)}, order ${order.id}. It is still unpaid.${reason ? ` Stripe: ${reason}` : ''}`,
+    order,
+  });
+}
+
+// Abandoned or failed checkouts: mark the still-unpaid order; never touch a paid or refunded one.
+async function handleCheckoutFailed(session: Stripe.Checkout.Session, kind: FailureKind): Promise<void> {
   const orderId = session.metadata?.order_id;
   if (!orderId) return;
-  // Only the order's current checkout counts: an earlier one, expired on a retry, says nothing about it.
-  await db
-    .update(orders)
-    .set({ payment_status: 'failed' })
-    .where(and(eq(orders.id, orderId), eq(orders.stripe_session_id, session.id), ne(orders.payment_status, 'paid')));
+  const alert = await db.transaction(async (tx) => {
+    // Only the order's current checkout counts: an earlier one, expired on a retry, says nothing about it.
+    const [order] = await tx
+      .update(orders)
+      .set({ payment_status: 'failed' })
+      .where(and(eq(orders.id, orderId), eq(orders.stripe_session_id, session.id), notInArray(orders.payment_status, ['paid', 'refunded'])))
+      .returning();
+    return order ? reportFailure(tx, order, kind, `checkout:${session.id}`) : null;
+  });
+  await emailPaymentAlert(alert);
+}
+
+// A declined card: the checkout stays open for another try, so the order's status does not change.
+async function handlePaymentDeclined(intent: Stripe.PaymentIntent): Promise<void> {
+  const orderId = intent.metadata?.order_id;
+  if (!orderId) return;
+  const alert = await db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order || order.payment_status === 'paid' || order.payment_status === 'refunded') return null;
+    return reportFailure(tx, order, 'declined', `declined:${intent.id}`, intent.last_payment_error?.message);
+  });
+  await emailPaymentAlert(alert);
+}
+
+// A refund changes the order's payment status only. The company stage (Refunded is a Super Admin decision) and the
+// renewal status are never moved from here: staff are told and decide.
+async function handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
+  const intent = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+  const orderId = charge.metadata?.order_id;
+  const alert = await db.transaction(async (tx) => {
+    let [order] = intent ? await tx.select().from(orders).where(eq(orders.stripe_payment_intent_id, intent)).limit(1) : [];
+    // A refund can arrive before the payment was recorded.
+    if (!order && orderId) [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) {
+      console.log(`[webhooks/stripe] Refunded charge ${charge.id} matches no order`);
+      return null;
+    }
+    const amount = formatMoney(charge.amount_refunded, charge.currency);
+    const another = !!order.stripe_payment_intent_id && order.stripe_payment_intent_id !== intent;
+
+    if (another || !charge.refunded) {
+      const raised = await raisePaymentTask(tx, {
+        key: `refund:${charge.id}:${charge.amount_refunded}`,
+        title: another ? 'Refund on a second payment for an order' : 'Partial refund',
+        notes: `${amount} refunded on order ${order.id}. The order status was not changed.`,
+        order,
+      });
+      if (raised) {
+        await recordAudit(tx, SYSTEM_ACTOR, {
+          action: 'order.refund_noted',
+          entityType: 'order',
+          entityId: order.id,
+          companyId: order.company_id,
+          details: { amount: charge.amount_refunded, currency: charge.currency, secondPayment: another },
+        });
+      }
+      return raised;
+    }
+
+    const [refunded] = await tx
+      .update(orders)
+      .set({ payment_status: 'refunded', stripe_payment_intent_id: intent })
+      .where(and(eq(orders.id, order.id), ne(orders.payment_status, 'refunded')))
+      .returning();
+    if (!refunded) return null;
+    await recordAudit(tx, SYSTEM_ACTOR, {
+      action: 'order.refunded',
+      entityType: 'order',
+      entityId: order.id,
+      companyId: order.company_id,
+      details: { amount: charge.amount_refunded, currency: charge.currency },
+    });
+    const renewal = order.order_type === 'renewal';
+    const next = renewal
+      ? 'The renewal status was not changed: reopen it under Renewals if it is still to be paid.'
+      : 'The company stage was not changed: a Super Admin sets it to Refunded if the application ends.';
+    return raisePaymentTask(tx, {
+      key: `refunded:${order.id}`,
+      title: renewal ? 'Renewal payment refunded' : 'Order refunded',
+      notes: `${amount} refunded on order ${order.id}. ${next}`,
+      order,
+    });
+  });
+  await emailPaymentAlert(alert);
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -150,10 +280,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     try {
-      if (event.type === 'checkout.session.completed') {
-        await handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
-      } else if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
-        await handleCheckoutFailed(event.data.object as Stripe.Checkout.Session);
+      switch (event.type) {
+        case 'checkout.session.completed':
+        case 'checkout.session.async_payment_succeeded':
+          await handleCheckoutCompleted(event.data.object);
+          break;
+        case 'checkout.session.expired':
+          await handleCheckoutFailed(event.data.object, 'expired');
+          break;
+        case 'checkout.session.async_payment_failed':
+          await handleCheckoutFailed(event.data.object, 'delayed_failed');
+          break;
+        case 'payment_intent.payment_failed':
+          await handlePaymentDeclined(event.data.object);
+          break;
+        case 'charge.refunded':
+          await handleChargeRefunded(event.data.object);
+          break;
       }
     } catch (error) {
       // Let Stripe's retry through: the claim must not make it look like a duplicate.

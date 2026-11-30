@@ -30,5 +30,5 @@ Staff ask a client for a document and write service messages from the client rec
 `src/app/api/vault/presign` looks custom requests up in `document_requests`, for the signed-in client's own paid company only (owner approved 2026-11-28).
 
 ## Known gaps
-- No "Messages failed" dashboard card, message templates, scheduling or group sends.
+- No message templates, scheduling or group sends. Failed messages are listed at `/admin/messages/failed` (see [staff-client-record](staff-client-record.md)).
 - Due dates are shown to the client; nothing happens when one passes.

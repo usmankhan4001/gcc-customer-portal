@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { runReminders } from '@/lib/notify/run';
+import { runTaskAlerts } from '@/lib/staff/task-alerts';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,8 +17,9 @@ export async function POST(request: Request) {
   }
   try {
     const result = await runReminders();
+    const taskAlerts = await runTaskAlerts();
     // A non-2xx status makes the scheduler report the run as failed.
-    return NextResponse.json(result, { status: result.failed ? 500 : 200 });
+    return NextResponse.json({ ...result, taskAlerts }, { status: result.failed || taskAlerts.failed ? 500 : 200 });
   } catch (error) {
     console.error('[cron/reminders] run failed', error);
     return NextResponse.json({ error: 'Reminder run failed' }, { status: 500 });

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import s from './dash.module.css';
+import { uploadToVault } from '@/lib/vault/client-upload';
 import { CHECKLIST_LABEL, UPLOAD_MIME_TYPES, type ChecklistItem, type ChecklistStatus } from '@/lib/catalog/checklist';
 
 const BADGE: Record<ChecklistStatus, string> = {
@@ -27,15 +28,7 @@ export default function DocumentChecklist({ companyId, items }: { companyId: str
     if (!(UPLOAD_MIME_TYPES as readonly string[]).includes(file.type)) return setError('Please upload a PDF, JPG, PNG, WebP or HEIC file.');
     setBusy(item.key);
     try {
-      const res = await fetch('/api/vault/presign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ company_id: companyId, requirement_key: item.key, file_name: file.name, file_size: file.size, mime_type: file.type }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      const put = await fetch(data.upload_url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!put.ok) throw new Error('The file could not be saved. Please try again.');
+      await uploadToVault(file, { company_id: companyId, requirement_key: item.key });
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');

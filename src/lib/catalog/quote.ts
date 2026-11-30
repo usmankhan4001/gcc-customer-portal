@@ -31,7 +31,7 @@ export interface Selection {
 }
 
 export interface QuoteLine {
-  kind: 'package' | 'addon';
+  kind: 'package' | 'addon' | 'renewal';
   key: string;
   name: string;
   quantity: number;

@@ -136,6 +136,9 @@ export const companies = pgTable('companies', {
   filing_reference: text('filing_reference'),
   next_action: text('next_action'),
   next_due_at: timestamp('next_due_at'),
+  // Staff's estimate of when the registration completes; shown to the client as an estimate.
+  estimated_completion_at: timestamp('estimated_completion_at'),
+  estimate_updated_at: timestamp('estimate_updated_at'),
   created_at: timestamp('created_at').defaultNow().notNull(),
   updated_at: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -199,7 +202,11 @@ export const documentVersions = pgTable('document_versions', {
 export const shareableLinks = pgTable('shareable_links', {
   id: uuid('id').primaryKey().defaultRandom(),
   document_id: uuid('document_id').references(() => documents.id).notNull(),
+  // SHA-256 of the link token. Rows made before spec 023 hold the raw token until they expire.
   token: text('token').notNull().unique(),
+  password_hash: text('password_hash'),
+  // A pack link: every document it exposes (document_id is the first). Null = document_id only.
+  pack_document_ids: jsonb('pack_document_ids').$type<string[]>(),
   expires_at: timestamp('expires_at').notNull(),
   created_by: uuid('created_by').references(() => users.id).notNull(),
   access_count: integer('access_count').default(0).notNull(),
@@ -211,7 +218,7 @@ export const documentAccessLog = pgTable('document_access_log', {
   id: uuid('id').primaryKey().defaultRandom(),
   document_id: uuid('document_id').references(() => documents.id).notNull(),
   accessed_by: uuid('accessed_by').references(() => users.id),
-  action: text('action', { enum: ['viewed', 'downloaded'] }).notNull(),
+  action: text('action', { enum: ['viewed', 'downloaded', 'refused'] }).notNull(),
   accessed_at: timestamp('accessed_at').defaultNow().notNull(),
 });
 
@@ -408,6 +415,8 @@ export const renewals = pgTable('renewals', {
     .default('upcoming')
     .notNull(),
   order_id: uuid('order_id').references(() => orders.id),
+  // US cents, set by staff. Null = fee not known yet, so no online payment is offered.
+  fee_cents: integer('fee_cents'),
   created_at: timestamp('created_at').defaultNow().notNull(),
 });
 
@@ -664,6 +673,24 @@ export const tasks = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// client_notes: internal staff-only notes on a client record. Never read by any client-facing page or API.
+// ---------------------------------------------------------------------------
+
+export const clientNotes = pgTable(
+  'client_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').references(() => users.id).notNull(), // the client
+    company_id: uuid('company_id').references(() => companies.id), // null = about the client as a whole
+    author_id: uuid('author_id').references(() => users.id).notNull(),
+    author_name: text('author_name'),
+    body: text('body').notNull(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('client_notes_user_idx').on(t.user_id, t.created_at)],
+);
+
+// ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
 
@@ -739,3 +766,4 @@ export type Event = typeof events.$inferSelect;
 export type InsertEvent = typeof events.$inferInsert;
 export type UserConsent = typeof userConsents.$inferSelect;
 export type InsertUserConsent = typeof userConsents.$inferInsert;
+export type Task = typeof tasks.$inferSelect;

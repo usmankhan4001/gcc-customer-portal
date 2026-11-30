@@ -4,12 +4,13 @@ import { asc, desc, eq, and, or, isNull, gte, lte } from 'drizzle-orm';
 import { PageHeader } from '@/components/admin/PageHeader';
 import s from '@/components/portal/dash.module.css';
 import PipelineStepTracker from '@/components/portal/PipelineStepTracker';
+import ProgressEstimate from '@/components/portal/ProgressEstimate';
 import PromoBanner from '@/components/portal/PromoBanner';
 import EmptyState from '@/components/portal/EmptyState';
 import CompanySwitcher from '@/components/portal/CompanySwitcher';
 import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
-import { notifications, promoBanners, users, documents, orders, renewals, catalogPackages, type Company } from '@/lib/db/schema';
+import { notifications, promoBanners, users, documents, orders, renewals, catalogPackages, quotes, type Company } from '@/lib/db/schema';
 import { loadMyCompanies } from '@/lib/companies/load';
 import { documentInScope, notificationInScope, orderInScope } from '@/lib/companies/scope';
 import { formatMoney } from '@/lib/catalog/quote';
@@ -23,7 +24,8 @@ import CompanyDetailsTask from '@/components/portal/CompanyDetailsTask';
 import { companyDetailsOpen } from '@/lib/catalog/order';
 import { nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, shownStatus, type CompanyStage } from '@/lib/staff/stages';
-import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
+import { buildPayNowUrl, canPay } from '@/lib/dashboard/pay-now';
+import { RenewalPayments } from '@/components/portal/RenewalPayments';
 import {
   Buildings,
   FolderOpen,
@@ -167,6 +169,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         .limit(3)
     : [];
 
+  // Paying through the order's own quote reopens that order instead of creating a second one.
+  const liveQuotes = session
+    ? await db
+        .select({ id: quotes.id, jurisdiction: quotes.jurisdiction, orderId: quotes.order_id })
+        .from(quotes)
+        .where(and(eq(quotes.user_id, session.userId), gte(quotes.expires_at, now)))
+    : [];
+
   const renewalDate = allRenewals.find(isOpen)?.due_date ?? activeCompany?.license_expiry_date;
   const firstName = user?.full_name?.split(' ')[0] || 'there';
   const soon = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
@@ -283,11 +293,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             ) : (
               <PipelineStepTracker steps={COMPANY_STAGES.map((st) => STAGE_LABEL[st])} currentStep={stageStep} />
             )}
-            <p className={s.rowMeta} style={{ marginTop: 12 }}>
-              {activeCompany.waiting_on &&
-                `Waiting on: ${activeCompany.waiting_on === 'client' ? 'you' : WAITING_LABEL[activeCompany.waiting_on].toLowerCase()}. `}
-              Status last changed {formatDate(activeCompany.stage_changed_at)}.
-            </p>
+            {activeCompany.waiting_on && (
+              <p className={s.rowMeta} style={{ marginTop: 12 }}>
+                Waiting on: {activeCompany.waiting_on === 'client' ? 'you' : WAITING_LABEL[activeCompany.waiting_on].toLowerCase()}
+              </p>
+            )}
+            <ProgressEstimate company={activeCompany} />
           </section>
         )}
 
@@ -302,6 +313,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <DocumentChecklist companyId={activeCompany.id} items={checklist} />
           </section>
         )}
+
+        {activeCompany && <RenewalPayments company={activeCompany} renewals={allRenewals} />}
 
         {/* Deadlines */}
         {deadlines.length > 0 && (
@@ -437,12 +450,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           Invoice (PDF)
                         </a>
                       )}
-                      {o.payment_status === 'unpaid' && (
-                        <Link
-                          href={buildPayNowUrl(o, all)}
-                          className="btn btn-primary"
-                        >
-                          Pay now
+                      {canPay(o.payment_status) && (
+                        <Link href={buildPayNowUrl(o, all, liveQuotes.find((q) => q.orderId === o.id))} className="btn btn-primary">
+                          {o.payment_status === 'failed' ? 'Try payment again' : 'Pay now'}
                         </Link>
                       )}
                     </div>
