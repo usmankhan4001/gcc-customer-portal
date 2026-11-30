@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { UploadSimple, CircleNotch } from '@phosphor-icons/react';
+import { UPLOAD_MIME_TYPES } from '@/lib/catalog/checklist';
+import { uploadToVault } from '@/lib/vault/client-upload';
 
 const CATEGORIES = [
   { value: 'trade_license', label: 'Trade License' },
@@ -18,6 +20,7 @@ export default function VaultUploader() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState('other');
+  const [expiry, setExpiry] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,35 +30,11 @@ export default function VaultUploader() {
     setError('');
     setUploading(true);
     try {
-      const presignRes = await fetch('/api/vault/presign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category,
-          file_name: file.name,
-          file_size: file.size,
-          mime_type: file.type || 'application/octet-stream',
-        }),
-      });
-      const presignData = await presignRes.json();
-      if (!presignRes.ok) {
-        setError(presignData.error ?? 'Could not prepare upload.');
-        return;
-      }
-
-      const putRes = await fetch(presignData.upload_url, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        body: file,
-      });
-      if (!putRes.ok) {
-        setError('Upload to storage failed.');
-        return;
-      }
-
+      await uploadToVault(file, { category, expiry_date: expiry });
+      setExpiry('');
       router.refresh();
-    } catch {
-      setError('Something went wrong uploading your file.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong uploading your file.');
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -77,6 +56,10 @@ export default function VaultUploader() {
             <option key={c.value} value={c.value}>{c.label}</option>
           ))}
         </select>
+        <label className="field" style={{ flex: '1 1 160px', margin: 0 }}>
+          <span>Expiry date (optional)</span>
+          <input type="date" value={expiry} min="2000-01-01" max="2099-12-31" onChange={(e) => setExpiry(e.target.value)} disabled={uploading} />
+        </label>
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -91,8 +74,9 @@ export default function VaultUploader() {
           )}
           {uploading ? 'Uploading…' : 'Upload document'}
         </button>
-        <input ref={inputRef} type="file" hidden onChange={handleFileChange} />
+        <input ref={inputRef} type="file" hidden accept={UPLOAD_MIME_TYPES.join(',')} onChange={handleFileChange} />
       </div>
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>PDF, JPG, PNG, WebP or HEIC, up to 25 MB.</p>
       {error && (
         <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--danger)' }}>
           {error}

@@ -199,7 +199,11 @@ export const documentVersions = pgTable('document_versions', {
 export const shareableLinks = pgTable('shareable_links', {
   id: uuid('id').primaryKey().defaultRandom(),
   document_id: uuid('document_id').references(() => documents.id).notNull(),
+  // SHA-256 of the link token. Rows made before spec 023 hold the raw token until they expire.
   token: text('token').notNull().unique(),
+  password_hash: text('password_hash'),
+  // A pack link: every document it exposes (document_id is the first). Null = document_id only.
+  pack_document_ids: jsonb('pack_document_ids').$type<string[]>(),
   expires_at: timestamp('expires_at').notNull(),
   created_by: uuid('created_by').references(() => users.id).notNull(),
   access_count: integer('access_count').default(0).notNull(),
@@ -211,7 +215,7 @@ export const documentAccessLog = pgTable('document_access_log', {
   id: uuid('id').primaryKey().defaultRandom(),
   document_id: uuid('document_id').references(() => documents.id).notNull(),
   accessed_by: uuid('accessed_by').references(() => users.id),
-  action: text('action', { enum: ['viewed', 'downloaded'] }).notNull(),
+  action: text('action', { enum: ['viewed', 'downloaded', 'refused'] }).notNull(),
   accessed_at: timestamp('accessed_at').defaultNow().notNull(),
 });
 

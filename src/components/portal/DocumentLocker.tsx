@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react';
 import { DownloadSimple, CircleNotch, MagnifyingGlass } from '@phosphor-icons/react';
 import ShareButton from '@/components/portal/ShareButton';
+import SharePanel from '@/components/portal/SharePanel';
+import DocumentExpiry from '@/components/portal/DocumentExpiry';
 import {
   categorizeDocuments,
   checkEssentialDocuments,
@@ -20,6 +22,8 @@ interface DocumentLockerProps {
   documents: DocumentItem[];
   jurisdiction?: string | null;
   companyName?: string | null;
+  /** Documents one share link may hold for this client (below 2 = no pack links). The server enforces it. */
+  maxPack?: number;
 }
 
 type TabType = 'all' | CorporateFolderCategory;
@@ -74,9 +78,13 @@ export default function DocumentLocker({
   documents = [],
   jurisdiction,
   companyName,
+  maxPack = 1,
 }: DocumentLockerProps) {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  // A document replaced since it was ticked is no longer in the list.
+  const chosen = selected.filter((id) => documents.some((d) => d.id === id));
 
   const essentialsCheck = useMemo(
     () => checkEssentialDocuments(jurisdiction, documents),
@@ -150,9 +158,12 @@ export default function DocumentLocker({
             Corporate kit locker
           </h2>
           <p style={{ margin: 'var(--space-1) 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>
-            Encrypted document storage with one-tap downloads and expiring share links.
+            Encrypted document storage with one-tap downloads and expiring share links. Tick documents to share
+            them together or to protect a link with a password.
           </p>
         </div>
+
+        {chosen.length > 0 && <SharePanel documentIds={chosen} maxPack={maxPack} onClear={() => setSelected([])} />}
 
         <div className="cl-toolbar">
           <label className="cl-search">
@@ -209,9 +220,28 @@ export default function DocumentLocker({
                   return (
                     <tr key={doc.id}>
                       <td>
-                        <strong style={{ overflowWrap: 'anywhere' }}>{doc.file_name}</strong>
-                        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                          {categoryLabel} · {formatFileSize(doc.file_size_bytes)}
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-1)' }}>
+                          <label className="cl-check" style={{ minHeight: 'var(--touch-target)' }}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${doc.file_name} for sharing`}
+                              checked={chosen.includes(doc.id)}
+                              onChange={(e) =>
+                                setSelected(e.target.checked ? [...chosen, doc.id] : chosen.filter((id) => id !== doc.id))
+                              }
+                            />
+                          </label>
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ overflowWrap: 'anywhere' }}>{doc.file_name}</strong>
+                            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                              {categoryLabel} · {formatFileSize(doc.file_size_bytes)}
+                            </div>
+                            <DocumentExpiry
+                              documentId={doc.id}
+                              name={doc.file_name}
+                              expiry={doc.expiry_date ? new Date(doc.expiry_date).toISOString().slice(0, 10) : ''}
+                            />
+                          </div>
                         </div>
                       </td>
                       <td className="hide-phone">{categoryLabel}</td>
