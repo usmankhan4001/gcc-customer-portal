@@ -9,21 +9,30 @@ interface PipelineStepTrackerProps {
 
 export default function PipelineStepTracker({ steps, currentStep }: PipelineStepTrackerProps) {
   return (
-    <ol className={s.steps}>
-      {steps.map((step, index) => {
-        const done = index < currentStep;
-        const now = index === currentStep;
-        return (
-          <li
-            key={index}
-            className={`${s.step} ${done ? s.stepDone : ''} ${now ? s.stepNow : ''}`}
-            aria-current={now ? 'step' : undefined}
-          >
-            <span className={s.node}>{done ? <Check size={16} weight="bold" /> : index + 1}</span>
-            <span className={s.label}>{step}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <p className={s.stepCount}>
+        Step {currentStep + 1} of {steps.length}: <strong>{steps[currentStep]}</strong>
+      </p>
+      <ol className={s.steps}>
+        {steps.map((step, index) => {
+          const now = index === currentStep;
+          // Reaching the last step finishes the application, so it is shown as done.
+          const done = index < currentStep || (now && index === steps.length - 1);
+          return (
+            <li
+              key={step}
+              className={`${s.step} ${done ? s.stepDone : ''} ${now ? s.stepNow : ''}`}
+              aria-current={now ? 'step' : undefined}
+            >
+              <span className={s.node} aria-hidden="true">{done ? <Check size={16} weight="bold" /> : index + 1}</span>
+              <span className={s.label}>
+                {step}
+                <span className="sr-only">{done ? ' (done)' : now ? ' (current)' : ' (not started)'}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

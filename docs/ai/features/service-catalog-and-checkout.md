@@ -5,6 +5,8 @@
 **Slug**: service-catalog-and-checkout   **Area**: [checkout-and-orders](../modules/checkout-and-orders.md)   **Status**: partial   **Last verified against code**: 2026-10-30
 
 ## What it does
+(2026-11-30) `/services` and `/services/[id]` take the "From" price and timeline from the managed catalog, or omit them; the detail action links to `/start/[id]`, or to support when nothing is on sale.
+
 A logged-in client browses six jurisdictions (/services), opens one (/services/[id]), and runs a 4-step wizard (/checkout/[id]) to name a company, pick a tier and verify WhatsApp. "Pay" calls POST /api/checkout, which inserts a `companies` row (status `lead`) and an `orders` row (`unpaid`), creates a Stripe Checkout session and returns its URL. Payment completion is handled by [stripe-webhook](stripe-webhook.md). Price is always read server-side from `jurisdiction_pricing`.
 
 ## Entry points

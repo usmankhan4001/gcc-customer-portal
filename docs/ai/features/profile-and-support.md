@@ -3,6 +3,8 @@
 **Slug**: profile-and-support   **Area**: [client-portal](../modules/client-portal.md)   **Status**: stub   **Last verified against code**: 2026-10-30
 
 ## What it does
+(2026-11-30) `/profile` now shows stored account details (placeholder `temp_` numbers hidden), a support link, the push toggle and log out; the two inert rows are gone.
+
 `/profile` shows the user's initials, name and WhatsApp number, a working push-notification toggle, two inert settings rows, and a log-out button. `/support` is a static page with three contact links (email, phone, WhatsApp). Nothing on either page edits or persists profile data; there is no ticketing and no "concierge handoff" logic in either page (grep for "concierge" finds only marketing copy in tool pages).
 
 ## Entry points

@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import { eq } from 'drizzle-orm';
-import { User, Bell, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { Bell } from '@phosphor-icons/react/dist/ssr';
 import BannerHeader from '@/components/portal/BannerHeader';
 import LogoutButton from '@/components/portal/LogoutButton';
 import PushNotificationToggle from '@/components/portal/PushNotificationToggle';
@@ -13,21 +14,6 @@ function initials(name: string | null, fallback: string): string {
   return (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '');
 }
 
-const rowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 'var(--space-4)',
-  width: '100%',
-  minHeight: 64,
-  padding: 'var(--space-4)',
-  textAlign: 'left' as const,
-  font: 'inherit',
-  color: 'var(--text-primary)',
-  cursor: 'pointer',
-};
-
-const iconStyle = { color: 'var(--text-tertiary)', flexShrink: 0 };
-
 export default async function Profile() {
   const session = await getServerSession();
   const [user] = session
@@ -35,10 +21,17 @@ export default async function Profile() {
     : [];
 
   const displayName = user?.full_name || 'Complete your profile';
-  const displayPhone = user?.whatsapp_number || '';
+  // `temp_` values are placeholders for accounts that gave no number.
+  const displayPhone = user?.whatsapp_number && !user.whatsapp_number.startsWith('temp_') ? user.whatsapp_number : '';
+  const details = [
+    ['Name', user?.full_name],
+    ['Email', user?.email],
+    ['WhatsApp', displayPhone],
+    ['Country of residence', user?.country_of_residence],
+  ] as const;
 
   return (
-    <div className="wrap admin-page pb-24">
+    <div className="wrap admin-page">
       <BannerHeader title="Profile" subtitle="Manage your account settings" />
 
       <div style={{ display: 'grid', gap: 'var(--space-3)', maxWidth: 720 }}>
@@ -59,17 +52,24 @@ export default async function Profile() {
           </div>
         </div>
 
-        <button type="button" className="card" style={rowStyle}>
-          <User size={20} weight="duotone" style={iconStyle} />
-          <span>
-            <strong style={{ display: 'block' }}>Personal information</strong>
-            <span className="admin-form-note" style={{ margin: 0 }}>Update your email, phone, and address</span>
-          </span>
-        </button>
+        <section className="card" aria-labelledby="details-head">
+          <h2 id="details-head" style={{ margin: '0 0 var(--space-3)', fontSize: 18 }}>Personal information</h2>
+          <dl style={{ margin: 0, display: 'grid', gap: 'var(--space-3)' }}>
+            {details.map(([label, value]) => (
+              <div key={label}>
+                <dt style={{ fontSize: 13, color: 'var(--text-tertiary)' }}>{label}</dt>
+                <dd style={{ margin: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{value || 'Not added'}</dd>
+              </div>
+            ))}
+          </dl>
+          <p style={{ margin: 'var(--space-3) 0 0', fontSize: 14 }}>
+            To change these, <Link href="/support" className="inline-flex min-h-11 items-center font-semibold underline">contact support</Link>.
+          </p>
+        </section>
 
-        <div className="card" style={{ ...rowStyle, justifyContent: 'space-between', cursor: 'default' }}>
+        <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
-            <Bell size={20} weight="duotone" style={iconStyle} />
+            <Bell size={20} weight="duotone" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
             <span>
               <strong style={{ display: 'block' }}>Push notifications</strong>
               <span className="admin-form-note" style={{ margin: 0 }}>Browser/PWA alerts, alongside WhatsApp and email</span>
@@ -77,14 +77,6 @@ export default async function Profile() {
           </span>
           <PushNotificationToggle />
         </div>
-
-        <button type="button" className="card" style={rowStyle}>
-          <ShieldCheck size={20} weight="duotone" style={iconStyle} />
-          <span>
-            <strong style={{ display: 'block' }}>Security</strong>
-            <span className="admin-form-note" style={{ margin: 0 }}>Passkeys, 2FA, and sessions</span>
-          </span>
-        </button>
 
         <LogoutButton />
       </div>

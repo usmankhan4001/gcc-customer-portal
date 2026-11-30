@@ -541,7 +541,7 @@ function normalizeJurisdictionKey(jurisdiction?: string | null): string {
   if (['uae', 'ae', 'dubai', 'abu_dhabi', 'adgm', 'difc', 'dmcc', 'meydan', 'ifza', 'shams', 'rak'].includes(clean)) {
     return 'uae';
   }
-  if (['hk', 'hong_kong', 'hongkong'].includes(clean)) return 'hk';
+  if (['hk', 'hong-kong', 'hong_kong', 'hongkong'].includes(clean)) return 'hk';
   if (['sg', 'singapore'].includes(clean)) return 'sg';
   if (['bh', 'bahrain'].includes(clean)) return 'bh';
   if (['ie', 'ireland'].includes(clean)) return 'ie';

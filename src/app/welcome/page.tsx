@@ -79,8 +79,8 @@ export default function WelcomeCarouselPage() {
                 {slide.subtext}
               </p>
               <div className="inline-flex items-baseline gap-2 px-4 py-2 rounded-full bg-[#FEF1E9] border border-[#FDE4D3]">
-                <span className="text-base font-bold text-[#F26522] font-mono">{slide.stat}</span>
-                <span className="text-[11px] font-bold text-[#C9511A] uppercase tracking-wider">{slide.statLabel}</span>
+                <span className="text-base font-bold text-[var(--orange-text)] font-mono">{slide.stat}</span>
+                <span className="text-xs font-bold text-[var(--orange-text)] uppercase tracking-wider">{slide.statLabel}</span>
               </div>
             </div>
           );
@@ -88,16 +88,19 @@ export default function WelcomeCarouselPage() {
       </div>
 
       <div className="p-6 flex flex-col items-center bg-[#FFFFFF] border-t border-[#E2E8F0]">
-        <div className="flex space-x-2 mb-5">
+        <div className="mb-2 flex">
           {slides.map((_, index) => (
+            // The dot stays small; the button around it is a 44px target.
             <button
               key={index}
+              type="button"
               onClick={() => scrollToSlide(index)}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                currentSlide === index ? 'w-8 bg-[#F26522]' : 'w-2 bg-[#E2E8F0]'
-              }`}
+              className="flex h-11 min-w-11 cursor-pointer items-center justify-center"
               aria-label={`Go to slide ${index + 1}`}
-            />
+              aria-current={currentSlide === index ? 'step' : undefined}
+            >
+              <span className={`h-2 rounded-full transition-all duration-300 ${currentSlide === index ? 'w-8 bg-[var(--orange)]' : 'w-2 bg-[var(--border-strong)]'}`} />
+            </button>
           ))}
         </div>
 
@@ -106,24 +109,24 @@ export default function WelcomeCarouselPage() {
             <>
               <Link
                 href="/onboarding"
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full font-bold text-sm text-white bg-[#F26522] hover:bg-[#0A142F] shadow-[0_4px_14px_rgba(242,101,34,0.25)] transition-all duration-300 cursor-pointer"
+                className="btn btn-primary w-full"
               >
-                Start Incorporation Intake <ArrowRight size={16} weight="bold" />
+                Start guided setup <ArrowRight size={16} weight="bold" aria-hidden="true" />
               </Link>
               <Link
                 href="/auth"
-                className="text-xs text-[#64748B] hover:text-[#0F172A] transition-colors font-semibold"
+                className="inline-flex min-h-11 items-center text-sm font-semibold underline"
               >
-                Already have an account? <span className="text-[#F26522] underline font-bold">Sign In</span>
+                Already have an account? Sign in
               </Link>
             </>
           ) : (
             <button
               type="button"
               onClick={() => scrollToSlide(currentSlide + 1)}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-full font-bold text-sm text-white bg-[#F26522] hover:bg-[#0A142F] shadow-[0_4px_14px_rgba(242,101,34,0.25)] transition-all duration-300 cursor-pointer"
+              className="btn btn-primary w-full"
             >
-              Next Step <ArrowRight size={16} weight="bold" />
+              Next <ArrowRight size={16} weight="bold" aria-hidden="true" />
             </button>
           )}
         </div>

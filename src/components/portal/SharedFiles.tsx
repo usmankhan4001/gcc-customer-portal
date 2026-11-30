@@ -37,7 +37,7 @@ export default function SharedFiles({ token, needsPassword }: { token: string; n
             Download {f.name}
           </a>
         ))}
-        <p className="text-sm text-gray-500">These download links work for 5 minutes. Reload the page for new ones.</p>
+        <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>These download links work for 5 minutes. Reload the page for new ones.</p>
       </div>
     );
   }

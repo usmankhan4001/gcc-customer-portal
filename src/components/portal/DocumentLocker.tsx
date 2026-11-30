@@ -5,6 +5,7 @@ import { DownloadSimple, CircleNotch, MagnifyingGlass } from '@phosphor-icons/re
 import ShareButton from '@/components/portal/ShareButton';
 import SharePanel from '@/components/portal/SharePanel';
 import DocumentExpiry from '@/components/portal/DocumentExpiry';
+import { JURISDICTIONS } from '@/lib/jurisdictions';
 import {
   categorizeDocuments,
   checkEssentialDocuments,
@@ -22,6 +23,8 @@ interface DocumentLockerProps {
   documents: DocumentItem[];
   jurisdiction?: string | null;
   companyName?: string | null;
+  /** False while a company is still being formed: it cannot be missing papers that do not exist yet. */
+  expectEssentials?: boolean;
   /** Documents one share link may hold for this client (below 2 = no pack links). The server enforces it. */
   maxPack?: number;
 }
@@ -41,7 +44,7 @@ function statusBadge(status: DocumentBadgeStatus) {
   return <span className={`badge ${b.cls}`}>{b.label}</span>;
 }
 
-// Same request as DownloadButton, restyled as a 44px icon button.
+// Signed-URL download as a 44px icon button.
 export function DownloadAction({ documentId, name }: { documentId: string; name: string }) {
   const [loading, setLoading] = useState(false);
 
@@ -78,6 +81,7 @@ export default function DocumentLocker({
   documents = [],
   jurisdiction,
   companyName,
+  expectEssentials = true,
   maxPack = 1,
 }: DocumentLockerProps) {
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -119,8 +123,8 @@ export default function DocumentLocker({
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
-      {!essentialsCheck.isComplete && (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--space-4)' }}>
+      {expectEssentials && !essentialsCheck.isComplete && (
         <section className="card" aria-labelledby="missing-heading" role="status">
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
             <h2 id="missing-heading" style={{ margin: 0, fontSize: 18 }}>
@@ -130,7 +134,7 @@ export default function DocumentLocker({
           </div>
           <p style={{ margin: 'var(--space-2) 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>
             Your {companyName ? `company (${companyName})` : 'corporate file'} is missing official documents for{' '}
-            <strong>{essentialsCheck.jurisdiction.toUpperCase()}</strong> registration. They are required for
+            <strong>{JURISDICTIONS.find((j) => j.id === essentialsCheck.jurisdiction)?.name ?? essentialsCheck.jurisdiction.toUpperCase()}</strong> registration. They are required for
             commercial contracts, tax registrations, and corporate bank compliance.
           </p>
           <ul

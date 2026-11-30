@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { buildPayNowUrl, resolveOrderJurisdiction, type PayNowCompany, type PayNowOrder } from './pay-now';
+import { buildPayNowUrl, canPay, resolveOrderJurisdiction, type PayNowCompany, type PayNowOrder } from './pay-now';
+
+describe('retrying a payment', () => {
+  it('offers payment for unpaid and failed orders only', () => {
+    expect(['unpaid', 'failed'].every(canPay)).toBe(true);
+    expect(['paid', 'processing', 'refunded'].some(canPay)).toBe(false);
+  });
+
+  it("reopens the order's own quote, so no second order is created", () => {
+    expect(buildPayNowUrl({ id: 'o1', company_id: 'c1' }, [], { id: 'q1', jurisdiction: 'hong-kong' }))
+      .toBe('/start/hong-kong/order?quote=q1');
+  });
+
+  it('sends a renewal to the renewal payments block even with a quote', () => {
+    expect(buildPayNowUrl({ id: 'o1', company_id: 'c1', order_type: 'renewal' }, [], { id: 'q1', jurisdiction: 'uae' }))
+      .toBe('/dashboard?company=c1#renewal-payments');
+  });
+});
 
 describe('buildPayNowUrl (AC1)', () => {
   const sampleOrder: PayNowOrder = {

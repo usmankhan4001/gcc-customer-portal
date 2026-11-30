@@ -1,20 +1,23 @@
-"use client";
-
-import { use } from 'react';
 import Link from 'next/link';
-import { CheckCircle, Clock, Wallet } from '@phosphor-icons/react';
+import { CheckCircle, Clock, Wallet } from '@phosphor-icons/react/dist/ssr';
 import { notFound } from 'next/navigation';
 import BannerHeader from '@/components/portal/BannerHeader';
 import CountryFlag from '@/components/ui/CountryFlag';
 import { getJurisdiction } from '@/lib/jurisdictions';
+import { loadPublicCatalog } from '@/lib/catalog/load';
+import { catalogHeadline } from '@/lib/catalog/quote';
 
-export default function JurisdictionDetails({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
-  const data = getJurisdiction(resolvedParams.id);
+export const dynamic = 'force-dynamic';
+
+export default async function JurisdictionDetails({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const data = getJurisdiction(id);
   if (!data) notFound();
+  const { packages } = await loadPublicCatalog(id);
+  const { from, timeline } = catalogHeadline(packages);
 
   return (
-    <div className="wrap admin-page pb-24">
+    <div className="wrap admin-page">
       <BannerHeader title="Jurisdiction details" />
 
       <div className="card" style={{ display: 'grid', gap: 'var(--space-4)' }}>
@@ -28,22 +31,30 @@ export default function JurisdictionDetails({ params }: { params: Promise<{ id: 
         <p style={{ margin: 0 }}>{data.description}</p>
       </div>
 
-      <div className="admin-section-head" style={{ marginTop: 'var(--space-6)' }}>
-        <h2>Fast facts</h2>
-      </div>
-      <div className="admin-metrics-grid">
-        <div className="card">
-          <Wallet size={20} weight="duotone" style={{ color: 'var(--text-tertiary)' }} />
-          <p className="admin-form-note">Starting price</p>
-          <strong style={{ fontSize: 18 }}>{data.price}</strong>
-        </div>
-        <div className="card">
-          <Clock size={20} weight="duotone" style={{ color: 'var(--text-tertiary)' }} />
-          <p className="admin-form-note">Timeline</p>
-          <strong style={{ fontSize: 18 }}>{data.timeline}</strong>
-          <p className="admin-form-note">Indicative. Depends on your documents, identity checks and the registry.</p>
-        </div>
-      </div>
+      {(from || timeline) && (
+        <>
+          <div className="admin-section-head" style={{ marginTop: 'var(--space-6)' }}>
+            <h2>Fast facts</h2>
+          </div>
+          <div className="admin-metrics-grid">
+            {from && (
+              <div className="card">
+                <Wallet size={20} weight="duotone" style={{ color: 'var(--text-tertiary)' }} />
+                <p className="admin-form-note">Packages from</p>
+                <strong style={{ fontSize: 18 }}>{from}</strong>
+              </div>
+            )}
+            {timeline && (
+              <div className="card">
+                <Clock size={20} weight="duotone" style={{ color: 'var(--text-tertiary)' }} />
+                <p className="admin-form-note">Timeline</p>
+                <strong style={{ fontSize: 18 }}>{timeline}</strong>
+                <p className="admin-form-note">Indicative. Depends on your documents, identity checks and the registry.</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       <div className="admin-section-head" style={{ marginTop: 'var(--space-6)' }}>
         <h2>What&apos;s included</h2>
@@ -61,15 +72,13 @@ export default function JurisdictionDetails({ params }: { params: Promise<{ id: 
         ))}
       </div>
 
-      <div
-        style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 10,
-          padding: 'var(--space-3) var(--space-4)',
-          background: 'var(--surface)', borderTop: '1px solid var(--border)',
-        }}
-      >
-        <Link href={`/checkout/${resolvedParams.id}`} className="btn btn-primary" style={{ width: '100%' }}>
-          Start incorporation
+      {packages.length === 0 && (
+        <p role="status" style={{ margin: 'var(--space-6) 0 0' }}>Online ordering for {data.name} is not open yet.</p>
+      )}
+      {/* On phones this pins above the tab bar; on desktop it sits after the list. */}
+      <div className="admin-pin-group">
+        <Link href={packages.length ? `/start/${id}` : '/support'} className="btn btn-primary mt-6 max-lg:mt-0">
+          {packages.length ? 'See packages and start' : 'Ask our team'}
         </Link>
       </div>
     </div>
