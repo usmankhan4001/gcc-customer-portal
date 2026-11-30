@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { User, Bell, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import AppDevices from '@/components/portal/AppDevices';
 import BannerHeader from '@/components/portal/BannerHeader';
 import LogoutButton from '@/components/portal/LogoutButton';
 import PushNotificationToggle from '@/components/portal/PushNotificationToggle';
@@ -85,6 +86,8 @@ export default async function Profile() {
             <span className="admin-form-note" style={{ margin: 0 }}>Passkeys, 2FA, and sessions</span>
           </span>
         </button>
+
+        <AppDevices />
 
         <LogoutButton />
       </div>

@@ -2,7 +2,8 @@
 import { randomInt } from 'crypto';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { otpCodes } from '@/lib/db/schema';
+import { otpCodes, users } from '@/lib/db/schema';
+import { isStaff } from '@/lib/staff/roles';
 import { hashToken } from '@/lib/auth';
 import { devOtpAllowed } from '@/lib/auth-policy';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
@@ -66,6 +67,19 @@ async function dispatchOtp(number: string, otp: string): Promise<boolean> {
     console.error('[WhatsApp] Dispatch exception:', err);
   }
   return false;
+}
+
+/**
+ * The client account for a number that has just passed a code check, created on first sign-in. Null for staff and
+ * disabled accounts: a WhatsApp code is one factor, so staff use email, password and authenticator (/api/auth/login).
+ * A database failure throws: never sign in a made-up user.
+ */
+export async function otpSignInUser(whatsappNumber: string) {
+  let [user] = await db.select().from(users).where(eq(users.whatsapp_number, whatsappNumber)).limit(1);
+  if (!user) {
+    [user] = await db.insert(users).values({ whatsapp_number: whatsappNumber, role: 'client' }).returning();
+  }
+  return user.account_status === 'disabled' || isStaff(user.role) ? null : user;
 }
 
 /** Checks a code against the newest live one for this number and uses it up. `locked` = too many wrong guesses. */

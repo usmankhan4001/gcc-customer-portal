@@ -1,6 +1,8 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
+import { eq } from 'drizzle-orm';
 
+import { users } from '@/lib/db/schema';
 import { getJwtSecret } from '@/lib/jwt-secret';
 import { isStaff } from '@/lib/staff/roles';
 import { staffExpiry } from '@/lib/staff/timeout';
@@ -31,9 +33,10 @@ export async function verifyToken(
   token: string
 ): Promise<TokenPayload | null> {
   const secret = getJwtSecret(); // outside try: a missing prod secret must be loud, not a silent "invalid token"
+  let session: TokenPayload;
   try {
     const { payload } = await jwtVerify(token, secret);
-    return {
+    session = {
       userId: payload.sub as string,
       email: payload.email as string,
       role: payload.role as string,
@@ -43,6 +46,19 @@ export async function verifyToken(
   } catch {
     return null;
   }
+  // A client who deleted their account is signed out everywhere, including cookies issued before. Staff accounts
+  // are never deleted. A database error throws: an unchecked session is not accepted.
+  if (!isStaff(session.role) && (await isDeletedAccount(session.userId))) return null;
+  return session;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function isDeletedAccount(userId: string): Promise<boolean> {
+  if (!UUID.test(userId ?? '')) return false; // not an id any account row can have
+  const { db } = await import('@/lib/db'); // loaded on use: hashing and signing need no database
+  const [row] = await db.select({ deletedAt: users.deleted_at }).from(users).where(eq(users.id, userId)).limit(1);
+  return !!row?.deletedAt;
 }
 
 export function hashToken(token: string): string {

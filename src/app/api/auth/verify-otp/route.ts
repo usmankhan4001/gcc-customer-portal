@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { eq } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { users } from '@/lib/db/schema';
 import { generateToken } from '@/lib/auth';
-import { isStaff } from '@/lib/staff/roles';
-import { consumeOtp, normalizePhone } from '@/lib/otp';
+import { consumeOtp, normalizePhone, otpSignInUser } from '@/lib/otp';
 
 export async function POST(request: Request) {
   try {
@@ -35,18 +31,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Invalid or expired OTP' }, { status: 400 });
     }
 
-    // A database failure here is a 500: never issue a session for a made-up user.
-    let [user] = await db.select().from(users).where(eq(users.whatsapp_number, whatsappNumber)).limit(1);
+    const user = await otpSignInUser(whatsappNumber);
     if (!user) {
-      [user] = await db
-        .insert(users)
-        .values({ whatsapp_number: whatsappNumber, role: 'client' })
-        .returning();
-    }
-
-    // A WhatsApp code is one factor. Staff must sign in with email, password and their authenticator code
-    // (/api/auth/login), and a disabled account can never sign in by any route.
-    if (user.account_status === 'disabled' || isStaff(user.role)) {
       return NextResponse.json(
         { success: false, error: 'Staff accounts sign in with email and password.' },
         { status: 403 }
