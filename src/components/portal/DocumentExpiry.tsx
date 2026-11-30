@@ -10,6 +10,7 @@ export default function DocumentExpiry({ documentId, name, expiry }: { documentI
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const button = { minHeight: 'var(--touch-target)' };
+  const summary = `${expiry ? `Expiry date ${expiry}` : 'Add expiry date'} · renewal`;
 
   async function send(path: string, init: RequestInit, done: (data: { alreadyRequested?: boolean }) => string) {
     setBusy(true);
@@ -29,8 +30,9 @@ export default function DocumentExpiry({ documentId, name, expiry }: { documentI
 
   return (
     <details>
-      <summary aria-label={`Expiry and renewal for ${name}`} style={{ ...button, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 13 }}>
-        {expiry ? `Expiry date ${expiry}` : 'Add expiry date'} · renewal
+      {/* The spoken name starts with the visible text, so voice control can still say what it sees. */}
+      <summary aria-label={`${summary} for ${name}`} style={{ ...button, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 13 }}>
+        {summary}
       </summary>
       <form
         style={{ display: 'grid', gap: 'var(--space-2)' }}

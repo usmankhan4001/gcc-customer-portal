@@ -68,6 +68,12 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return `Downloaded ${x.fileName}`;
     case 'document.shared':
       return `Created a share link for ${x.fileName}`;
+    case 'document.share_revoked':
+      return `Withdrew a share link for ${x.fileName}`;
+    case 'document.expiry_set':
+      return x.expiryDate ? `Set expiry date ${x.expiryDate} on ${x.fileName}` : `Cleared the expiry date on ${x.fileName}`;
+    case 'document.renewal_requested':
+      return `Asked us to renew ${x.fileName}`;
     case 'bank.stage_changed':
       return `Bank stage ${x.from ? BANK_LABEL[String(x.from)] : 'Not started'} → ${BANK_LABEL[String(x.to)]}${x.reason ? ` (${x.reason})` : ''}`;
     case 'bank.ownership_confirmed':
