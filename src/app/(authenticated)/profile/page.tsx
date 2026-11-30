@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { eq } from 'drizzle-orm';
 import { User, Bell, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import AlertPreferences from '@/components/portal/AlertPreferences';
@@ -29,6 +30,7 @@ const rowStyle = {
 };
 
 const iconStyle = { color: 'var(--text-tertiary)', flexShrink: 0 };
+const linkStyle = { display: 'inline-flex', alignItems: 'center', minHeight: 44 };
 
 export default async function Profile() {
   const session = await getServerSession();
@@ -93,6 +95,11 @@ export default async function Profile() {
         <AppDevices />
 
         <LogoutButton />
+
+        <p style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)', margin: 0 }}>
+          <Link href="/legal/privacy" style={linkStyle}>Privacy policy</Link>
+          <Link href="/profile/delete-account" style={linkStyle}>Delete account</Link>
+        </p>
       </div>
     </div>
   );
