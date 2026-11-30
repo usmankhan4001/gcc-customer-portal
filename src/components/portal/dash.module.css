@@ -11,7 +11,7 @@
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-4); margin: 0; }
 .facts dt { font-size: 13px; color: var(--text-tertiary); }
-.facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: var(--text); text-transform: capitalize; overflow-wrap: anywhere; }
+.facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .actions .btn { min-height: var(--touch-target, 44px); }
 
@@ -31,12 +31,6 @@
 .dotSuccess { background: var(--green-dk); }
 .dotWarn { background: var(--orange); }
 
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.stat { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-alt); text-align: center; }
-.stat strong { display: block; font-size: 24px; line-height: 1.2; color: var(--text); }
-.stat span { font-size: 13px; color: var(--text-tertiary); }
-.copyRow { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
-.copyRow input { flex: 1 1 auto; min-width: 0; min-height: var(--touch-target, 44px); padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-secondary); font-size: 14px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
 .tile { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch-target, 44px); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
@@ -50,7 +44,8 @@
 .kv span:first-child { color: var(--text-tertiary); }
 .kv span:last-child { font-weight: 600; text-align: right; }
 
-/* Application progress: vertical on phones, horizontal from 640px */
+/* Application progress: vertical on narrow screens, one row from 900px (eight stages do not fit sooner) */
+.stepCount { margin: 0 0 var(--space-4); font-size: 14px; color: var(--text-secondary); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .step { display: flex; align-items: center; gap: var(--space-3); font-size: 14px; color: var(--text-tertiary); }
 .node { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 700; }
@@ -58,9 +53,9 @@
 .stepDone, .stepNow { color: var(--text); }
 .stepNow .node { border-color: var(--orange); color: var(--orange-text); }
 .stepNow .label { font-weight: 700; }
-@media (min-width: 640px) {
-  .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
-  .step { flex-direction: column; text-align: center; }
+@media (min-width: 900px) {
+  .steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .step { flex-direction: column; text-align: center; font-size: 13px; }
 }
 
 .promo { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-left: 4px solid var(--orange); border-radius: var(--radius); background: var(--orange-lt); }
