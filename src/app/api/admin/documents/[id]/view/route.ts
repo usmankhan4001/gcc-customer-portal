@@ -26,7 +26,8 @@ export async function GET(_request: Request, { params }: Params) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
-  if (!doc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  // An empty key is a record kept after the client deleted their account: the file is gone.
+  if (!doc || !doc.r2_key) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const [company] = doc.company_id
     ? await db.select({ assigned_to: companies.assigned_to }).from(companies).where(eq(companies.id, doc.company_id)).limit(1)

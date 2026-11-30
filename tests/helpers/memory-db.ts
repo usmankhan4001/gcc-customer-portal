@@ -42,6 +42,7 @@ function matcher(where: unknown): (row: Row) => boolean {
       return value ?? null;
     };
     const comparison = (): boolean => {
+      if (peek() === 'false') return (take(), false);
       const left = operand();
       const op = take().toLowerCase();
       if (op === 'is') {

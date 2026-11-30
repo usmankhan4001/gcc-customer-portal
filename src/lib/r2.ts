@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -93,6 +94,24 @@ export async function uploadBuffer(
     console.error('Failed to upload buffer to R2:', error);
     throw error;
   }
+}
+
+/**
+ * Deletes everything one account stored, "<area>/<account id>/", including uploads that were never saved as
+ * documents (account deletion). Any other prefix is refused.
+ */
+export async function deleteFilesUnder(prefix: string): Promise<void> {
+  if (!/^[a-z]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/i.test(prefix)) {
+    throw new Error('Refusing to delete this storage prefix');
+  }
+  let token: string | undefined;
+  do {
+    const page = await r2.send(
+      new ListObjectsV2Command({ Bucket: BUCKET_NAME, Prefix: prefix, ContinuationToken: token })
+    );
+    for (const object of page.Contents ?? []) if (object.Key) await deleteFile(object.Key);
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
 }
 
 export async function deleteFile(key: string): Promise<void> {

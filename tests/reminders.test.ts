@@ -119,7 +119,7 @@ describe('POST /api/cron/reminders', () => {
     vi.stubEnv('CRON_SECRET', 's3cret');
     const res = await call('Bearer s3cret');
     expect(res.status).toBe(200);
-    expect(Object.keys(await res.json()).sort()).toEqual(['alreadySent', 'due', 'failed', 'sent', 'taskAlerts']);
+    expect(Object.keys(await res.json()).sort()).toEqual(['alreadySent', 'due', 'failed', 'fileDeletions', 'sent', 'taskAlerts']);
   });
 });
 
