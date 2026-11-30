@@ -48,7 +48,7 @@ export function buildPayNowUrl(
   order: PayNowOrder,
   companyOrList?: PayNowCompany | PayNowCompany[] | null
 ): string {
-  if (order.order_type === 'renewal') return `/dashboard?company=${order.company_id}#renewals`;
+  if (order.order_type === 'renewal') return `/dashboard?company=${order.company_id}#renewal-payments`;
   const jurisdiction = resolveOrderJurisdiction(order, companyOrList);
   return `/checkout/${encodeURIComponent(jurisdiction.toLowerCase())}`;
 }

@@ -19,9 +19,9 @@ export function RenewalPayments({ company, renewals }: { company: Company; renew
   if (!open.length) return null;
 
   return (
-    <section className="card" aria-labelledby="renewal-payments">
+    <section className="card" id="renewal-payments" aria-labelledby="renewal-payments-title">
       <div className={s.head}>
-        <h2 id="renewal-payments">
+        <h2 id="renewal-payments-title">
           <CurrencyDollar size={20} />
           Renewal payments
         </h2>

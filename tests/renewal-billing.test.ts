@@ -487,7 +487,7 @@ it('puts the next renewal one year on, clamping 29 February', () => {
 });
 
 it('never sends a renewal order to the company formation checkout', () => {
-  expect(buildPayNowUrl({ id: 'o1', company_id: 'c1', order_type: 'renewal' }, { id: 'c1', jurisdiction: 'uae' })).toBe('/dashboard?company=c1#renewals');
+  expect(buildPayNowUrl({ id: 'o1', company_id: 'c1', order_type: 'renewal' }, { id: 'c1', jurisdiction: 'uae' })).toBe('/dashboard?company=c1#renewal-payments');
 });
 
 it('puts the order on the payment too, so declines and refunds can be traced', async () => {

@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, { params }: Params) {
         : await tx.insert(orders).values({ ...invoice, user_id: session.userId, company_id: company.id, order_type: 'renewal' }).returning();
       await tx.update(renewals).set({ status: 'invoiced', order_id: order.id }).where(eq(renewals.id, id));
 
-      const back = `${origin}/dashboard?company=${company.id}#renewals`;
+      const back = `${origin}/dashboard?company=${company.id}#renewal-payments`;
       const checkout = await createCheckoutSession({
         orderId: order.id,
         companyId: company.id,

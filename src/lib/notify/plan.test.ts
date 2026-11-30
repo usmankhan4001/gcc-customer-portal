@@ -65,7 +65,7 @@ describe('renewalMessage', () => {
     expect(m.title).toBe('Renewal due in 45 days');
     expect(m.dedupeKey).toBe('renewal:r1:2027-01-12:60');
     expect(m.channels).toEqual(['email', 'whatsapp', 'in_portal']);
-    expect(m.link).toBe('/dashboard?company=c1#renewals');
+    expect(m.link).toBe('/dashboard?company=c1#renewal-payments');
   });
 
   it('words the due date and overdue cases', () => {

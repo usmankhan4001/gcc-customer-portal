@@ -213,7 +213,7 @@ export function renewalMessage(
     message: `The ${renewal.year} ${renewal.type ? RENEWAL_TYPE_LABEL[renewal.type].toLowerCase() : 'renewal'} for ${company.name} ${when}. Open the portal for details, or contact support.`,
     type: days < 0 ? 'warning' : 'action_required',
     category: 'renewal',
-    link: dash(company.id, 'renewals'),
+    link: dash(company.id, 'renewal-payments'),
     channels: ['email', 'whatsapp', 'in_portal'],
     dedupeKey: manual
       ? `renewal:${renewal.id}:manual:${now.toISOString().slice(0, 10)}`
