@@ -1,16 +1,22 @@
 import React from 'react';
 import Link from 'next/link';
-import { desc, eq, ne, and, or, isNull, gte, lte } from 'drizzle-orm';
+import { asc, desc, eq, and, or, isNull, gte, lte } from 'drizzle-orm';
 import { PageHeader } from '@/components/admin/PageHeader';
 import s from '@/components/portal/dash.module.css';
 import PipelineStepTracker from '@/components/portal/PipelineStepTracker';
 import ProgressEstimate from '@/components/portal/ProgressEstimate';
 import PromoBanner from '@/components/portal/PromoBanner';
 import EmptyState from '@/components/portal/EmptyState';
-import CopyButton from '@/components/portal/CopyButton';
+import CompanySwitcher from '@/components/portal/CompanySwitcher';
 import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
-import { companies, notifications, promoBanners, users, documents, orders, renewals, referrals } from '@/lib/db/schema';
+import { notifications, promoBanners, users, documents, orders, renewals, catalogPackages, quotes, type Company } from '@/lib/db/schema';
+import { loadMyCompanies } from '@/lib/companies/load';
+import { documentInScope, notificationInScope, orderInScope } from '@/lib/companies/scope';
+import { formatMoney } from '@/lib/catalog/quote';
+import { JURISDICTIONS } from '@/lib/jurisdictions';
+import { getDocumentBadgeStatus } from '@/lib/vault/locker';
+import { formatDate, WAITING_LABEL } from '@/lib/staff/ui';
 import { loadChecklist } from '@/lib/catalog/load-checklist';
 import { renewalName } from '@/lib/admin-ui/renewals';
 import DocumentChecklist from '@/components/portal/DocumentChecklist';
@@ -18,7 +24,7 @@ import CompanyDetailsTask from '@/components/portal/CompanyDetailsTask';
 import { companyDetailsOpen } from '@/lib/catalog/order';
 import { nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, shownStatus, type CompanyStage } from '@/lib/staff/stages';
-import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
+import { buildPayNowUrl, canPay } from '@/lib/dashboard/pay-now';
 import { RenewalPayments } from '@/components/portal/RenewalPayments';
 import {
   Buildings,
@@ -29,7 +35,6 @@ import {
   FileText,
   CurrencyDollar,
   WarningCircle,
-  ShareNetwork,
   SealCheck,
   Receipt,
   Upload,
@@ -42,8 +47,7 @@ const QUICK_SERVICES = [
   { title: 'Resources', href: '/tools', Icon: SquaresFour },
 ];
 
-function healthStatus(company: typeof companies.$inferSelect | undefined): { label: string; badge: string } {
-  if (!company) return { label: 'No company', badge: 'badge-neutral' };
+function healthStatus(company: Company): { label: string; badge: string } {
   const shown = shownStatus(company);
   if (shown === 'cancelled') return { label: 'Cancelled', badge: 'badge-neutral' };
   if (shown === 'refunded') return { label: 'Refunded', badge: 'badge-neutral' };
@@ -77,6 +81,13 @@ function paymentBadge(status: string): { label: string; badge: string } {
   }
 }
 
+const DOCUMENT_BADGE: Record<string, { label: string; badge: string }> = {
+  verified: { label: 'Verified', badge: 'badge-success' },
+  pending_review: { label: 'Under review', badge: 'badge-accent' },
+  rejected: { label: 'Please re-upload', badge: 'badge-danger' },
+  expired: { label: 'Expired', badge: 'badge-danger' },
+};
+
 const NOTIFICATION_DOT: Record<string, string> = {
   action_required: s.dotDanger,
   success: s.dotSuccess,
@@ -91,76 +102,49 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ? await db.select().from(users).where(eq(users.id, session.userId)).limit(1)
     : [];
 
-  const paidCompanies = session
-    ? await db
-        .select()
-        .from(companies)
-        .where(and(eq(companies.user_id, session.userId), ne(companies.status, 'lead')))
-        .orderBy(desc(companies.created_at))
-    : [];
-  // Messages link to one company; anything else (or someone else's id) shows the newest.
-  const activeCompany = paidCompanies.find((c) => c.id === wanted) ?? paidCompanies[0];
+  const { all, mine, selected: activeCompany, pending } = session
+    ? await loadMyCompanies(session.userId, wanted)
+    : { all: [], mine: [], selected: undefined, pending: [] };
+  const companyIds = mine.map((c) => c.id);
 
-  const allUserCompanies = session
-    ? await db
-        .select()
-        .from(companies)
-        .where(eq(companies.user_id, session.userId))
-        .orderBy(desc(companies.created_at))
-    : [];
-
-  const allDocuments = session
-    ? await db
-        .select()
-        .from(documents)
-        .where(eq(documents.user_id, session.userId))
-        .orderBy(desc(documents.created_at))
-        .limit(5)
-    : [];
-
-  const allOrders = session
-    ? await db
-        .select()
-        .from(orders)
-        .where(eq(orders.user_id, session.userId))
-        .orderBy(desc(orders.created_at))
-        .limit(5)
-    : [];
-
-  const allRenewals = activeCompany?.id
-    ? await db
-        .select()
-        .from(renewals)
-        .where(eq(renewals.company_id, activeCompany.id))
-        .orderBy(desc(renewals.due_date))
-    : [];
-
-  const allNotifications = session
-    ? await db
-        .select()
-        .from(notifications)
-        .where(eq(notifications.user_id, session.userId))
-        .orderBy(desc(notifications.created_at))
-        .limit(5)
-    : [];
-
-  const referralCount = session
+  // Everything below is limited to the selected company (see lib/companies/scope).
+  const scopedDocuments = session
     ? (
         await db
           .select()
-          .from(referrals)
-          .where(eq(referrals.referrer_user_id, session.userId))
-      ).length
-    : 0;
+          .from(documents)
+          .where(and(eq(documents.user_id, session.userId), eq(documents.status, 'active')))
+          .orderBy(desc(documents.created_at))
+      ).filter((d) => documentInScope(d, activeCompany?.id, companyIds))
+    : [];
+  const recentDocuments = scopedDocuments.slice(0, 5);
 
-  const paidReferralCount = session
-    ? (
-        await db
-          .select()
-          .from(referrals)
-          .where(and(eq(referrals.referrer_user_id, session.userId), eq(referrals.status, 'paid')))
-      ).length
-    : 0;
+  const recentOrders = session
+    ? (await db.select().from(orders).where(eq(orders.user_id, session.userId)).orderBy(desc(orders.created_at)))
+        .filter((o) => orderInScope(o, activeCompany?.id, companyIds))
+        .slice(0, 5)
+    : [];
+
+  const allRenewals = activeCompany
+    ? await db.select().from(renewals).where(eq(renewals.company_id, activeCompany.id)).orderBy(asc(renewals.due_date))
+    : [];
+  // Open deadlines first, soonest at the top; then the most recent finished ones.
+  const isOpen = (r: (typeof allRenewals)[number]) => r.status !== 'paid' && r.status !== 'renewed';
+  const deadlines = [...allRenewals.filter(isOpen), ...allRenewals.filter((r) => !isOpen(r)).reverse()].slice(0, 5);
+
+  const recentNotifications = session
+    ? (await db.select().from(notifications).where(eq(notifications.user_id, session.userId)).orderBy(desc(notifications.created_at)).limit(50))
+        .filter((n) => notificationInScope(n, activeCompany?.id, companyIds))
+        .slice(0, 5)
+    : [];
+
+  const [pkg] = activeCompany?.package_key
+    ? await db
+        .select({ name: catalogPackages.name })
+        .from(catalogPackages)
+        .where(and(eq(catalogPackages.jurisdiction, activeCompany.jurisdiction), eq(catalogPackages.key, activeCompany.package_key)))
+        .limit(1)
+    : [];
 
   // The checklist comes from managed catalog data and staff requests, not from anything hard-coded here.
   const checklist = activeCompany ? await loadChecklist(db, activeCompany) : [];
@@ -185,13 +169,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         .limit(3)
     : [];
 
-  // Renewal rows are newest first, so the last open one is the next due.
-  const renewalDate =
-    allRenewals.filter((r) => r.status !== 'paid' && r.status !== 'renewed').at(-1)?.due_date ?? activeCompany?.license_expiry_date;
+  // Paying through the order's own quote reopens that order instead of creating a second one.
+  const liveQuotes = session
+    ? await db
+        .select({ id: quotes.id, jurisdiction: quotes.jurisdiction, orderId: quotes.order_id })
+        .from(quotes)
+        .where(and(eq(quotes.user_id, session.userId), gte(quotes.expires_at, now)))
+    : [];
+
+  const renewalDate = allRenewals.find(isOpen)?.due_date ?? activeCompany?.license_expiry_date;
   const firstName = user?.full_name?.split(' ')[0] || 'there';
-  const status = healthStatus(activeCompany);
-  const hasExpiringDocs = allDocuments.some((d) => d.expiry_date && d.expiry_date < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && d.expiry_date > new Date());
-  const referralLink = session ? `${process.env.NEXT_PUBLIC_APP_URL || 'https://portal.gccstartup.com'}/?ref=${session.userId.slice(0, 8)}` : '';
+  const soon = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const hasExpiringDocs = scopedDocuments.some((d) => d.expiry_date && d.expiry_date < soon && d.expiry_date > now);
 
   return (
     <div className="wrap admin-page">
@@ -209,45 +198,60 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
 
       <div className={s.stack}>
-        {/* Company status */}
-        <section className="card">
-          <div className={s.head}>
-            <h2>
-              <Buildings size={20} />
-              {activeCompany ? activeCompany.company_name : 'No active company'}
-            </h2>
-            <span className={`badge ${status.badge}`}>{status.label}</span>
-          </div>
+        <CompanySwitcher companies={mine.map((c) => ({ id: c.id, name: c.company_name }))} selectedId={activeCompany?.id} pending={pending} />
 
-          {activeCompany && (
-            <>
-              <dl className={s.facts}>
-                <div>
-                  <dt>Jurisdiction</dt>
-                  <dd>{activeCompany.jurisdiction.replace('-', ' ')}</dd>
-                </div>
+        {/* Company status */}
+        {activeCompany ? (
+          <section className="card">
+            <div className={s.head}>
+              <h2>
+                <Buildings size={20} />
+                {activeCompany.company_name}
+              </h2>
+              <span className={`badge ${healthStatus(activeCompany).badge}`}>{healthStatus(activeCompany).label}</span>
+            </div>
+            <dl className={s.facts}>
+              <div>
+                <dt>Jurisdiction</dt>
+                <dd>{JURISDICTIONS.find((j) => j.id === activeCompany.jurisdiction)?.name ?? activeCompany.jurisdiction}</dd>
+              </div>
+              {pkg && (
                 <div>
                   <dt>Package</dt>
-                  <dd>{activeCompany.tier.replace(/_/g, ' ')}</dd>
+                  <dd>{pkg.name}</dd>
                 </div>
-                <div>
-                  <dt>Incorporation</dt>
-                  <dd>{activeCompany.incorporation_date ? activeCompany.incorporation_date.toLocaleDateString() : 'In progress'}</dd>
-                </div>
-                <div>
-                  <dt>Renewal date</dt>
-                  <dd>{renewalDate ? renewalDate.toLocaleDateString() : '—'}</dd>
-                </div>
-              </dl>
-              <div className={s.actions}>
-                <Link href={`/api/companies/good-standing?companyId=${activeCompany.id}`} className="btn">
-                  <SealCheck size={18} />
-                  Download status summary
-                </Link>
+              )}
+              <div>
+                <dt>Incorporation date</dt>
+                <dd>{activeCompany.incorporation_date ? formatDate(activeCompany.incorporation_date) : 'Not incorporated yet'}</dd>
               </div>
-            </>
-          )}
-        </section>
+              <div>
+                <dt>Renewal date</dt>
+                <dd>{renewalDate ? formatDate(renewalDate) : 'Not set yet'}</dd>
+              </div>
+            </dl>
+            <div className={s.actions}>
+              <Link href={`/api/companies/good-standing?companyId=${activeCompany.id}`} className="btn btn-outline">
+                <SealCheck size={18} />
+                Download status summary
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <section className="card">
+            <EmptyState
+              icon={<Buildings size={24} weight="duotone" />}
+              title="No company yet"
+              description="Start a new company with us, or tell us about one you already have."
+              action={
+                <div className={s.actions}>
+                  <Link href="/services" className="btn btn-primary">Start a company</Link>
+                  <Link href="/dashboard/import-company" className="btn btn-outline">Bring your company</Link>
+                </div>
+              }
+            />
+          </section>
+        )}
 
         {/* Pipeline progress */}
         {activeCompany && needsNames && (
@@ -289,6 +293,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             ) : (
               <PipelineStepTracker steps={COMPANY_STAGES.map((st) => STAGE_LABEL[st])} currentStep={stageStep} />
             )}
+            {activeCompany.waiting_on && (
+              <p className={s.rowMeta} style={{ marginTop: 12 }}>
+                Waiting on: {activeCompany.waiting_on === 'client' ? 'you' : WAITING_LABEL[activeCompany.waiting_on].toLowerCase()}
+              </p>
+            )}
             <ProgressEstimate company={activeCompany} />
           </section>
         )}
@@ -308,7 +317,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {activeCompany && <RenewalPayments company={activeCompany} renewals={allRenewals} />}
 
         {/* Deadlines */}
-        {allRenewals.length > 0 && (
+        {deadlines.length > 0 && (
           <section className="card" id="renewals">
             <div className={s.head}>
               <h2>
@@ -317,7 +326,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </h2>
             </div>
             <ul className={s.list}>
-              {allRenewals.slice(0, 5).map((r) => {
+              {deadlines.map((r) => {
                 const d = daysUntil(r.due_date);
                 const pill =
                   r.status === 'renewed' ? { label: 'Completed', badge: 'badge-success' }
@@ -327,7 +336,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <li key={r.id} className={s.row}>
                     <div className={s.rowText}>
                       <p className={s.rowTitle}>{renewalName(r.renewal_type)} {r.renewal_year}</p>
-                      <p className={s.rowMeta}>{r.due_date.toLocaleDateString()}</p>
+                      <p className={s.rowMeta}>{formatDate(r.due_date)}</p>
                     </div>
                     <span className={`badge ${pill.badge}`}>{pill.label}</span>
                   </li>
@@ -356,11 +365,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </div>
           )}
 
-          {allDocuments.length === 0 ? (
+          {recentDocuments.length === 0 ? (
             <EmptyState
               icon={<FolderOpen size={24} weight="duotone" />}
-              title="No documents uploaded"
-              description="Upload your KYC documents to proceed with your application."
+              title="No documents yet"
+              description="Files you upload and documents we send you appear here."
               action={
                 <Link href="/vault" className="btn btn-primary">
                   <Upload size={18} />
@@ -371,30 +380,33 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           ) : (
             <>
               <ul className={s.list}>
-                {allDocuments.map((doc) => (
-                  <li key={doc.id} className={s.row}>
-                    <div className={s.rowMain}>
-                      <FileText size={20} />
-                      <div className={s.rowText}>
-                        <p className={s.rowTitle}>{doc.file_name}</p>
-                        <p className={s.rowMeta}>
-                          {new Date(doc.created_at).toLocaleDateString()}
-                          {doc.expiry_date && ` · Expires ${new Date(doc.expiry_date).toLocaleDateString()}`}
-                        </p>
+                {recentDocuments.map((doc) => {
+                  const state = DOCUMENT_BADGE[getDocumentBadgeStatus(doc, now)] ?? DOCUMENT_BADGE.pending_review;
+                  return (
+                    <li key={doc.id} className={s.row}>
+                      <div className={s.rowMain}>
+                        <FileText size={20} />
+                        <div className={s.rowText}>
+                          <p className={s.rowTitle}>{doc.file_name}</p>
+                          <p className={s.rowMeta}>
+                            {formatDate(doc.created_at)}
+                            {doc.expiry_date && ` · Expires ${formatDate(doc.expiry_date)}`}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <span className={`badge ${doc.status === 'active' ? 'badge-success' : 'badge-neutral'}`}>
-                      {doc.status === 'active' ? 'Active' : 'Archived'}
-                    </span>
-                  </li>
-                ))}
+                      <span className={`badge ${state.badge}`}>{state.label}</span>
+                    </li>
+                  );
+                })}
               </ul>
-              <div className={s.actions}>
-                <Link href="/vault" className="btn">
-                  <Upload size={18} />
-                  Upload next required document
-                </Link>
-              </div>
+              {nextAction && (
+                <div className={s.actions}>
+                  <a href="#documents" className="btn btn-outline">
+                    <Upload size={18} />
+                    Upload next required document
+                  </a>
+                </div>
+              )}
             </>
           )}
         </section>
@@ -408,15 +420,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </h2>
           </div>
 
-          {allOrders.length === 0 ? (
+          {recentOrders.length === 0 ? (
             <EmptyState
               icon={<CurrencyDollar size={24} weight="duotone" />}
               title="No payments yet"
-              description="Payments will appear here once you select a service."
+              description="Payments and invoices appear here after you order."
             />
           ) : (
             <ul className={s.list}>
-              {allOrders.map((o) => {
+              {recentOrders.map((o) => {
                 const pay = paymentBadge(o.payment_status);
                 return (
                   <li key={o.id} className={s.row}>
@@ -427,7 +439,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           {o.order_type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                         </p>
                         <p className={s.rowMeta}>
-                          ${(o.amount_total / 100).toLocaleString()} · {new Date(o.created_at).toLocaleDateString()}
+                          {formatMoney(o.amount_total, o.currency)} · {formatDate(o.created_at)}
                         </p>
                       </div>
                     </div>
@@ -438,12 +450,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           Invoice (PDF)
                         </a>
                       )}
-                      {o.payment_status === 'unpaid' && (
-                        <Link
-                          href={buildPayNowUrl(o, allUserCompanies.length > 0 ? allUserCompanies : activeCompany)}
-                          className="btn btn-primary"
-                        >
-                          Pay now
+                      {canPay(o.payment_status) && (
+                        <Link href={buildPayNowUrl(o, all, liveQuotes.find((q) => q.orderId === o.id))} className="btn btn-primary">
+                          {o.payment_status === 'failed' ? 'Try payment again' : 'Pay now'}
                         </Link>
                       )}
                     </div>
@@ -454,38 +463,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </section>
 
-        {/* Referrals */}
-        <section className="card">
-          <div className={s.head}>
-            <h2>
-              <ShareNetwork size={20} />
-              Referral program
-            </h2>
-          </div>
-
-          <div className={s.metrics}>
-            <div className={s.stat}>
-              <strong>{referralCount}</strong>
-              <span>Referred</span>
-            </div>
-            <div className={s.stat}>
-              <strong>{paidReferralCount}</strong>
-              <span>Converted</span>
-            </div>
-            <div className={s.stat}>
-              <strong>$0</strong>
-              <span>Earned</span>
-            </div>
-          </div>
-
-          {referralLink && (
-            <div className={s.copyRow}>
-              <input type="text" readOnly value={referralLink} aria-label="Your referral link" />
-              <CopyButton text={referralLink} />
-            </div>
-          )}
-        </section>
-
         {/* Notifications */}
         <section className="card">
           <div className={s.head}>
@@ -493,29 +470,29 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <Bell size={20} />
               Updates &amp; alerts
             </h2>
-            {allNotifications.length > 0 && (
+            {recentNotifications.length > 0 && (
               <Link href="/notifications" className={s.link}>
                 View all <CaretRight size={14} />
               </Link>
             )}
           </div>
 
-          {allNotifications.length === 0 ? (
+          {recentNotifications.length === 0 ? (
             <EmptyState
               icon={<Bell size={24} weight="duotone" />}
               title="No updates yet"
-              description="Jurisdiction alerts and compliance updates will appear here."
+              description="Updates about your companies and documents appear here."
             />
           ) : (
             <ul className={s.list}>
-              {allNotifications.map((n) => (
+              {recentNotifications.map((n) => (
                 <li key={n.id} className={s.row}>
                   <div className={s.rowMain}>
                     <span className={`${s.dot} ${NOTIFICATION_DOT[n.type] ?? ''}`} aria-hidden="true" />
                     <div className={s.rowText}>
                       <p className={s.rowTitle}>{n.title}</p>
                       <p className={s.rowMeta}>{n.message}</p>
-                      <p className={s.rowMeta}>{new Date(n.created_at).toLocaleDateString()}</p>
+                      <p className={s.rowMeta}>{formatDate(n.created_at)}</p>
                     </div>
                   </div>
                   {!n.is_read && <span className="badge badge-accent">New</span>}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { buildChecklist, type RequirementRow } from '@/lib/catalog/checklist';
-import { formatMoney, formatTimeline, priceQuote, type AddonRow, type PackageRow } from '@/lib/catalog/quote';
+import { formatMoney, formatTimeline, formatTimelineNote, priceQuote, type AddonRow, type PackageRow } from '@/lib/catalog/quote';
 
 type Pkg = PackageRow & {
   summary: string | null;
@@ -62,6 +62,7 @@ export function StartFlow({ jurisdiction, jurisdictionName, packages, addons, re
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
           {packages.map((p) => {
             const timeline = formatTimeline(p.timeline_min_days, p.timeline_max_days);
+            const note = formatTimelineNote(p.timeline_note);
             const selected = p.key === packageKey;
             return (
               <label
@@ -76,8 +77,7 @@ export function StartFlow({ jurisdiction, jurisdictionName, packages, addons, re
                 {p.summary && <p style={{ margin: '0 0 8px', color: 'var(--text-secondary)' }}>{p.summary}</p>}
                 {timeline && (
                   <p style={{ margin: 0, color: 'var(--text-tertiary)', fontSize: 14 }}>
-                    Typical time: {timeline}
-                    {p.timeline_note ? `, depending on ${p.timeline_note}` : ''}
+                    Typical time: {timeline}.{note ? ` ${note}` : ''}
                   </p>
                 )}
               </label>
@@ -143,7 +143,7 @@ export function StartFlow({ jurisdiction, jurisdictionName, packages, addons, re
       {documents.length > 0 && (
         <section aria-labelledby="docs-head">
           <h2 id="docs-head" style={{ fontSize: 18, margin: '0 0 8px' }}>Documents you will need for {pkg.name}</h2>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
+          <ul style={{ margin: 0, paddingLeft: 20, listStyle: 'disc' }}>
             {documents.map((d) => (
               <li key={d.key}>
                 {d.label}{!d.required && ' (optional)'}
@@ -155,34 +155,38 @@ export function StartFlow({ jurisdiction, jurisdictionName, packages, addons, re
         </section>
       )}
 
-      <section className="card" style={{ padding: 20, position: 'sticky', bottom: 12 }} aria-live="polite">
-        {quote.ok ? (
-          <>
-            <h2 style={{ fontSize: 18, margin: '0 0 8px' }}>Your {jurisdictionName} order</h2>
-            <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px' }}>
-              {quote.lines.map((l) => (
-                <li key={l.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                  <span>{l.name}{l.quantity > 1 ? ` × ${l.quantity}` : ''}{l.option ? ` (${l.option})` : ''}</span>
-                  <span>{formatMoney(l.totalCents, quote.currency)}</span>
-                </li>
-              ))}
-            </ul>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 18, marginBottom: 12 }}>
-              <span>Total</span>
-              <span>{formatMoney(quote.totalCents, quote.currency)}</span>
-            </div>
-          </>
-        ) : (
-          <p role="alert" style={{ margin: '0 0 12px' }}>{quote.message}</p>
-        )}
-        {error && <p role="alert" style={{ color: 'var(--danger, #b91c1c)' }}>{error}</p>}
-        <button type="button" className="btn btn-primary" disabled={busy || !quote.ok} onClick={proceed}>
-          {busy ? 'Saving…' : 'Continue to your details'}
-        </button>
-        <p style={{ color: 'var(--text-tertiary)', fontSize: 13, margin: '8px 0 0' }}>
-          Prices are fixed by us, not by this page. You pay securely by card on the last step.
-        </p>
-      </section>
+      {quote.ok && (
+        <section className="card" style={{ padding: 20 }} aria-labelledby="order-head">
+          <h2 id="order-head" style={{ fontSize: 18, margin: '0 0 8px' }}>Your {jurisdictionName} order</h2>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+            {quote.lines.map((l) => (
+              <li key={l.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span>{l.name}{l.quantity > 1 ? ` × ${l.quantity}` : ''}{l.option ? ` (${l.option})` : ''}</span>
+                <span>{formatMoney(l.totalCents, quote.currency)}</span>
+              </li>
+            ))}
+          </ul>
+          <p style={{ color: 'var(--text-tertiary)', fontSize: 13, margin: '12px 0 0' }}>
+            Prices are fixed by us, not by this page. You pay securely by card on the last step.
+          </p>
+        </section>
+      )}
+
+      {/* Only the total and the button stay on screen, so the bar never hides the package details on a phone. */}
+      <div style={{ position: 'sticky', bottom: 0, zIndex: 10, background: 'var(--surface)', borderTop: '1px solid var(--border)', padding: '12px 0 calc(12px + env(safe-area-inset-bottom))' }}>
+        {!quote.ok && <p role="alert" style={{ margin: '0 0 8px' }}>{quote.message}</p>}
+        {error && <p role="alert" style={{ color: 'var(--danger, #b91c1c)', margin: '0 0 8px' }}>{error}</p>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          {quote.ok && (
+            <p aria-live="polite" style={{ margin: 0, fontSize: 13, lineHeight: 1.3, color: 'var(--text-secondary)' }}>
+              Total <strong style={{ display: 'block', fontSize: 18, color: 'var(--text)', whiteSpace: 'nowrap' }}>{formatMoney(quote.totalCents, quote.currency)}</strong>
+            </p>
+          )}
+          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={busy || !quote.ok} onClick={proceed}>
+            {busy ? 'Saving…' : 'Continue to your details'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

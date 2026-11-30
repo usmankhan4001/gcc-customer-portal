@@ -14,6 +14,7 @@ Groups a client's documents into corporate kit folders with status badges and wa
 - Env vars: `LOCKER_FREE_MAX_DOCUMENTS` (10), `LOCKER_CLIENT_MAX_DOCUMENTS` (none), `LOCKER_PACK_MAX_DOCUMENTS` (20)
 
 ## Behavior and rules
+- The vault shows the selected company only ([multi-company](multi-company.md)); missing essentials are warned about only for an active company.
 - Folders: `incorporation_kit`, `tax_records`, `kyc_identification`, `compliance_filings`.
 - Badges: `verified` (a client upload staff accepted, or a finished document staff added), `rejected`, `pending_review`, `expired` (expiry date passed), `missing_essential`.
 - Expiry: typed by the client as `YYYY-MM-DD` (2000 to 2099), on active documents they own, including staff deliverables. Stored as UTC midnight, so the badge turns `expired` at the start of that day.

@@ -39,11 +39,12 @@ export default function ClientShell({
         <Link
           href="/notifications"
           className="admin-header-back"
+          style={{ position: 'relative' }}
           aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         >
           <Bell size={20} />
           {unreadCount > 0 && (
-            <span className="badge badge-accent" style={{ marginLeft: 4 }}>
+            <span className="badge badge-accent" style={{ position: 'absolute', top: 2, right: 0, padding: '1px 5px', fontSize: 11 }}>
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
