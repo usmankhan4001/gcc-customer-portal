@@ -4,6 +4,8 @@ node_modules
 .env*
 !.env.example
 _archived
+# Android shell: built separately (mobile/README.md)
+mobile
 .session_export
 *.log
 npm-debug.log*

@@ -11,6 +11,15 @@ build/
 *.tsbuildinfo
 next-env.d.ts
 
+# Android signing keys and Firebase files: never commit
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+*service-account*.json
+*.aab
+*.apk
+
 # Environment / secrets
 .env
 .env.*
