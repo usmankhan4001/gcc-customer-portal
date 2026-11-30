@@ -621,6 +621,49 @@ export const userConsents = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// saved_items: anything a signed-in user keeps from a tool (result, invoice, travel day). `data` is tool specific.
+// ---------------------------------------------------------------------------
+
+export const savedItems = pgTable(
+  'saved_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').references(() => users.id).notNull(),
+    kind: text('kind').notNull(), // tool_result | invoice | invoice_client | travel_day | revenue_entry ...
+    tool: text('tool'),
+    title: text('title').notNull(),
+    data: jsonb('data').notNull(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+    updated_at: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => [index('saved_items_user_kind_idx').on(t.user_id, t.kind)],
+);
+
+// ---------------------------------------------------------------------------
+// tasks: staff work with an owner and a due date. A repeated event with the same dedupe_key makes no second task.
+// ---------------------------------------------------------------------------
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kind: text('kind').default('general').notNull(), // general | booking | renewal_request | import_review | follow_up
+    title: text('title').notNull(),
+    notes: text('notes'),
+    company_id: uuid('company_id').references(() => companies.id),
+    lead_id: uuid('lead_id').references(() => leads.id),
+    user_id: uuid('user_id').references(() => users.id), // the client it is about
+    owner_id: uuid('owner_id').references(() => users.id), // the staff member who does it
+    due_at: timestamp('due_at'),
+    done_at: timestamp('done_at'),
+    created_by: uuid('created_by').references(() => users.id),
+    dedupe_key: text('dedupe_key').unique(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('tasks_owner_idx').on(t.owner_id, t.due_at), index('tasks_company_idx').on(t.company_id)],
+);
+
+// ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
 
