@@ -212,7 +212,7 @@ function AuthPageInner() {
         </div>
 
         {/* Method Tabs */}
-        <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-hover)] p-1 text-sm font-bold">
+        <div className="mb-6 grid grid-cols-3 gap-1 rounded-[var(--radius-sm)] bg-[var(--surface-hover)] p-1 text-sm font-bold">
           <button
             type="button"
             aria-pressed={authMethod === "password"}
@@ -221,7 +221,7 @@ function AuthPageInner() {
               setError("");
               setInfoMessage("");
             }}
-            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-sm)] transition-all ${
               authMethod === "password"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -238,7 +238,7 @@ function AuthPageInner() {
               setError("");
               setInfoMessage("");
             }}
-            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-sm)] transition-all ${
               authMethod === "otp"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -255,7 +255,7 @@ function AuthPageInner() {
               setError("");
               setInfoMessage("");
             }}
-            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-sm)] transition-all ${
               authMethod === "register"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -267,14 +267,14 @@ function AuthPageInner() {
         </div>
 
         {error && (
-          <div role="alert" className="mb-5 flex items-center gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
+          <div role="alert" className="mb-5 flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
             <span>⚠️</span>
             <span>{error}</span>
           </div>
         )}
 
         {infoMessage && (
-          <div role="status" className="mb-5 flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--blue-lt)] p-3 text-sm font-semibold text-[var(--blue-dk)]">
+          <div role="status" className="mb-5 flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--blue-lt)] p-3 text-sm font-semibold text-[var(--blue-dk)]">
             <span>ℹ️</span>
             <span>{infoMessage}</span>
           </div>
@@ -296,7 +296,7 @@ function AuthPageInner() {
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="you@example.com or +971501234567"
                   autoComplete="username"
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -315,7 +315,7 @@ function AuthPageInner() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -335,7 +335,7 @@ function AuthPageInner() {
                   maxLength={6}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                   autoFocus
@@ -392,7 +392,7 @@ function AuthPageInner() {
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="123456"
                     maxLength={6}
-                    className="min-h-12 w-full rounded-lg border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                    className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                     disabled={isLoading}
                     required
                   />
@@ -439,7 +439,7 @@ function AuthPageInner() {
                   value={regFullName}
                   onChange={(e) => setRegFullName(e.target.value)}
                   placeholder="Tariq Al-Mansoor"
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -458,7 +458,7 @@ function AuthPageInner() {
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="tariq@example.com"
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -477,7 +477,7 @@ function AuthPageInner() {
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+                  className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />

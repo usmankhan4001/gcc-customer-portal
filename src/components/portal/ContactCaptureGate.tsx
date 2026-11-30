@@ -218,7 +218,7 @@ export default function ContactCaptureGate({
         className={`card space-y-4 ${className}`}
       >
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[var(--blue-lt)] text-[var(--blue-dk)] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--blue-lt)] text-[var(--blue-dk)] flex items-center justify-center shrink-0">
             <UserCheck className="w-5 h-5" />
           </div>
           <div className="flex-1">
@@ -232,7 +232,7 @@ export default function ContactCaptureGate({
         </div>
 
         {error && (
-          <div role="alert" className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
+          <div role="alert" className="rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
             {error}
           </div>
         )}
@@ -260,7 +260,7 @@ export default function ContactCaptureGate({
       className={`card space-y-4 ${className}`}
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg bg-[var(--orange-lt)] text-[var(--orange-text)] flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--orange-lt)] text-[var(--orange-text)] flex items-center justify-center shrink-0">
           <Sparkle className="w-5 h-5" />
         </div>
         <div>
@@ -274,7 +274,7 @@ export default function ContactCaptureGate({
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
+        <div role="alert" className="rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
           {error}
         </div>
       )}
@@ -293,7 +293,7 @@ export default function ContactCaptureGate({
                 setEmail(e.target.value);
                 setError('');
               }}
-              className="min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+              className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
             />
           </div>
 
@@ -309,13 +309,13 @@ export default function ContactCaptureGate({
                 setWhatsapp(e.target.value);
                 setError('');
               }}
-              className="min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
+              className="min-h-12 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
             />
           </div>
         </div>
 
         <div className="pt-1">
-          <label className="flex min-h-11 items-start gap-2.5 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+          <label className="flex min-h-11 items-start gap-2.5 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-alt)] p-3">
             <input
               type="checkbox"
               id="lead-consent-checkbox"

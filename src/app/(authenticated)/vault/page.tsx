@@ -4,6 +4,7 @@ import VaultUploader from '@/components/portal/VaultUploader';
 import DocumentLocker, { DownloadAction } from '@/components/portal/DocumentLocker';
 import { finishedFolders } from '@/lib/vault/finished';
 import { formatDate } from '@/lib/staff/ui';
+import { shownStatus } from '@/lib/staff/stages';
 import { getServerSession } from '@/lib/session';
 import { db } from '@/lib/db';
 import { documents, type Document } from '@/lib/db/schema';
@@ -64,7 +65,7 @@ export default async function Vault({ searchParams }: { searchParams: Promise<{ 
         subtitle="Encrypted corporate repository and KYC verification."
       />
 
-      <div className="wrap" style={{ display: 'grid', gap: 'var(--space-4)' }}>
+      <div className="wrap" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--space-4)' }}>
         <CompanySwitcher companies={mine.map((c) => ({ id: c.id, name: c.company_name }))} selectedId={company?.id} pending={pending} />
 
         <section className="card" aria-labelledby="finished-heading">
@@ -120,6 +121,7 @@ export default async function Vault({ searchParams }: { searchParams: Promise<{ 
           documents={rows}
           jurisdiction={company?.jurisdiction ?? 'uae'}
           companyName={company?.company_name}
+          expectEssentials={!!company && shownStatus(company) === 'active'}
         />
 
         {unlinked.length > 0 && (

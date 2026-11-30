@@ -178,11 +178,11 @@ export function StartFlow({ jurisdiction, jurisdictionName, packages, addons, re
         {error && <p role="alert" style={{ color: 'var(--danger, #b91c1c)', margin: '0 0 8px' }}>{error}</p>}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
           {quote.ok && (
-            <p aria-live="polite" style={{ margin: 0, fontWeight: 700, fontSize: 18 }}>
-              Total {formatMoney(quote.totalCents, quote.currency)}
+            <p aria-live="polite" style={{ margin: 0, fontSize: 13, lineHeight: 1.3, color: 'var(--text-secondary)' }}>
+              Total <strong style={{ display: 'block', fontSize: 18, color: 'var(--text)', whiteSpace: 'nowrap' }}>{formatMoney(quote.totalCents, quote.currency)}</strong>
             </p>
           )}
-          <button type="button" className="btn btn-primary" disabled={busy || !quote.ok} onClick={proceed}>
+          <button type="button" className="btn btn-primary" style={{ padding: '0 16px' }} disabled={busy || !quote.ok} onClick={proceed}>
             {busy ? 'Saving…' : 'Continue to your details'}
           </button>
         </div>

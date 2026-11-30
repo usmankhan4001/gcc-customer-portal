@@ -4,6 +4,7 @@ import { catalogHeadline, formatTimelineNote } from '@/lib/catalog/quote';
 import { parseCompanyImport } from '@/lib/companies/import';
 import { documentInScope, isUnlinked, notificationInScope, orderInScope, pickCompany } from '@/lib/companies/scope';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '@/lib/onboarding/wizard';
+import { checkEssentialDocuments } from '@/lib/vault/locker';
 
 // Chainable drizzle-style stub: every builder method returns the chain, awaiting it yields the next `queue` entry.
 let queue: unknown[][] = [];
@@ -50,6 +51,12 @@ describe('timeline note', () => {
     expect(formatTimelineNote('how fast documents are signed.')).toBe('Depends on how fast documents are signed.');
     expect(formatTimelineNote('depending on the registry')).toBe('Depending on the registry.');
     expect(formatTimelineNote('  ')).toBeNull();
+  });
+});
+
+describe('essential documents', () => {
+  it('uses the Hong Kong list for the portal slug', () => {
+    expect(checkEssentialDocuments('hong-kong', []).requiredDocuments).toEqual(checkEssentialDocuments('hk', []).requiredDocuments);
   });
 });
 

@@ -124,7 +124,7 @@ function OnboardingWizard() {
 
         <form onSubmit={submit} noValidate className="space-y-4">
           {error && (
-            <p role="alert" className="m-0 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
+            <p role="alert" className="m-0 rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
               {error}
             </p>
           )}
@@ -155,7 +155,7 @@ function OnboardingWizard() {
                   {OBJECTIVES.map((item) => (
                     <label
                       key={item.value}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                      className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border p-3 ${
                         draft.goal === item.value ? 'border-[var(--blue)] bg-[var(--blue-lt)]' : 'border-[var(--border)]'
                       }`}
                     >

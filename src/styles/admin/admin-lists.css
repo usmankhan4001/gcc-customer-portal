@@ -235,6 +235,7 @@
 /* ─── "..." menu ─── */
 .cl-menu-wrap { position: relative; display: inline-flex; }
 .cl-icon-btn {
+  flex: none; /* keeps the 44px target when a table cell gets narrow */
   display: inline-grid;
   place-items: center;
   width: var(--touch-target);
@@ -305,6 +306,7 @@
 .admin-table tbody tr.is-link { cursor: pointer; }
 .admin-table .cl-cell-menu { width: 1%; padding-left: 0; text-align: right; white-space: nowrap; }
 .admin-table td.cl-cell-menu .cl-icon-btn { margin-left: auto; }
+.admin-table td button.cl-icon-btn { width: var(--touch-target); } /* beats the full-width table button rule on phones */
 .admin-table td .btn, .admin-table td button:not(.cl-icon-btn) { min-height: var(--touch-target); }
 
 @media (max-width: 768px) {

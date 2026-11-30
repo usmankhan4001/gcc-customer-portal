@@ -30,9 +30,9 @@ export default function CompanySwitcher({ companies, selectedId, pending }: Prop
   if (companies.length === 0 && pending.length === 0) return null;
 
   return (
-    <section className="card" aria-label="My companies">
+    <section aria-label="My companies" style={{ display: 'grid', justifyItems: 'start', gap: 8 }}>
       {companies.length > 0 && (
-        <div className="field">
+        <div className="field" style={{ margin: 0, justifySelf: 'stretch' }}>
           <label htmlFor="company-switch">My companies</label>
           <select
             id="company-switch"
@@ -49,7 +49,7 @@ export default function CompanySwitcher({ companies, selectedId, pending }: Prop
         </div>
       )}
       {pending.length > 0 && (
-        <p role="status" style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 14 }}>
+        <p role="status" style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 14 }}>
           Under review by our team: {pending.join(', ')}.
         </p>
       )}

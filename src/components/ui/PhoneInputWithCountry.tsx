@@ -86,7 +86,7 @@ export default function PhoneInputWithCountry({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-12 shrink-0 cursor-pointer items-center gap-1.5 rounded-l-lg border border-r-0 border-[var(--border)] bg-[var(--surface-alt)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+        className="flex h-12 shrink-0 cursor-pointer items-center gap-1.5 rounded-l-[var(--radius-sm)] border border-r-0 border-[var(--border)] bg-[var(--surface-alt)] px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
         aria-label={`Country code ${selectedCountry.dialCode}, change`}
         aria-expanded={isOpen}
       >
@@ -103,12 +103,12 @@ export default function PhoneInputWithCountry({
         onChange={handleNumberChange}
         placeholder={placeholder}
         disabled={disabled}
-        className="h-12 w-full min-w-0 rounded-r-lg border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-base text-[var(--text)] focus:border-[var(--blue)] focus:outline-2 focus:outline-[var(--blue)]"
+        className="h-12 w-full min-w-0 rounded-r-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-base text-[var(--text)] focus:border-[var(--blue)] focus:outline-2 focus:outline-[var(--blue)]"
       />
 
       {/* Searchable Country Code Dropdown */}
       {isOpen && (
-        <div className="absolute top-full left-0 z-50 mt-1 flex max-h-72 w-72 max-w-full flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute top-full left-0 z-50 mt-1 flex max-h-72 w-72 max-w-full flex-col overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] shadow-xl animate-in fade-in zoom-in-95 duration-150">
           {/* Search Header */}
           <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--surface-alt)] px-2">
             <MagnifyingGlass className="w-4 h-4 shrink-0 text-[var(--text-tertiary)]" />

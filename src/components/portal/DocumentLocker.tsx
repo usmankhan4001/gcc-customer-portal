@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { DownloadSimple, CircleNotch, MagnifyingGlass } from '@phosphor-icons/react';
 import ShareButton from '@/components/portal/ShareButton';
+import { JURISDICTIONS } from '@/lib/jurisdictions';
 import {
   categorizeDocuments,
   checkEssentialDocuments,
@@ -20,6 +21,8 @@ interface DocumentLockerProps {
   documents: DocumentItem[];
   jurisdiction?: string | null;
   companyName?: string | null;
+  /** False while a company is still being formed: it cannot be missing papers that do not exist yet. */
+  expectEssentials?: boolean;
 }
 
 type TabType = 'all' | CorporateFolderCategory;
@@ -74,6 +77,7 @@ export default function DocumentLocker({
   documents = [],
   jurisdiction,
   companyName,
+  expectEssentials = true,
 }: DocumentLockerProps) {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,8 +115,8 @@ export default function DocumentLocker({
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
-      {!essentialsCheck.isComplete && (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--space-4)' }}>
+      {expectEssentials && !essentialsCheck.isComplete && (
         <section className="card" aria-labelledby="missing-heading" role="status">
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
             <h2 id="missing-heading" style={{ margin: 0, fontSize: 18 }}>
@@ -122,7 +126,7 @@ export default function DocumentLocker({
           </div>
           <p style={{ margin: 'var(--space-2) 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>
             Your {companyName ? `company (${companyName})` : 'corporate file'} is missing official documents for{' '}
-            <strong>{essentialsCheck.jurisdiction.toUpperCase()}</strong> registration. They are required for
+            <strong>{JURISDICTIONS.find((j) => j.id === essentialsCheck.jurisdiction)?.name ?? essentialsCheck.jurisdiction.toUpperCase()}</strong> registration. They are required for
             commercial contracts, tax registrations, and corporate bank compliance.
           </p>
           <ul
