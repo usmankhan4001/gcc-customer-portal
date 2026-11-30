@@ -1,9 +1,9 @@
 # Spec: Documents and deploy hardening (F0.7c)
 
-**Status**: draft
+**Status**: shipped
 **Requested by**: owner (security findings, docs/ai/MODULES.md open issues)
 **Roadmap ref**: docs/versions/v2.0-foundation-android.md (F0.7)
-**Approval**: NOT YET GIVEN. Touches protected zones: vault routes, `docker-entrypoint.sh`, KYC admin route. Owner must approve before building.
+**Approval**: owner, in chat, 2026-11-30 (staging only), for AC1 to AC5, built under spec 023. AC6 and AC7 shipped earlier in spec 006.
 
 ## Problem (reported by feature-doc agents; each to be confirmed in code at build time)
 1. Vault upload (`api/vault/presign/route.ts:86-119`) supersedes the old document and inserts the new row before the file reaches R2; a failed PUT leaves the old document hidden and the new row pointing at a missing object. There is no file-type allow-list.
@@ -16,11 +16,11 @@
 - Out: building the real KYC review workflow (v2.1, F1.7); malware scanning; changing the 7-day link TTL.
 
 ## Acceptance criteria
-- [ ] AC1: Upload is two-phase: presign creates a `pending` document row without superseding anything; a confirm call (after the client PUT succeeds, verified with an R2 HEAD) activates it and supersedes the previous version in one transaction. Abandoned pending rows are ignored by listings.
-- [ ] AC2: Presign rejects content types outside an allow-list (PDF, JPEG, PNG, WebP, HEIC) and sizes above the existing limit with 400.
-- [ ] AC3: Share tokens are stored as a SHA-256 hash; the raw token is returned once at creation. Existing links keep working or are invalidated with a documented migration choice.
-- [ ] AC4: Owner can revoke a share link (`DELETE`/`POST` revoke endpoint, owner-only); a revoked or expired link returns 404 on the shared page and the access log records the attempt.
-- [ ] AC5: Optional password on a share link, stored hashed, checked before any presigned URL is issued.
+- [x] AC1 (built differently, see spec 023: no `pending` row, the row is created at confirm): Upload is two-phase: presign creates a `pending` document row without superseding anything; a confirm call (after the client PUT succeeds, verified with an R2 HEAD) activates it and supersedes the previous version in one transaction. Abandoned pending rows are ignored by listings.
+- [x] AC2: Presign rejects content types outside an allow-list (PDF, JPEG, PNG, WebP, HEIC) and sizes above the existing limit with 400.
+- [x] AC3: Share tokens are stored as a SHA-256 hash; the raw token is returned once at creation. Existing links keep working or are invalidated with a documented migration choice.
+- [x] AC4 (page status code unverified, see spec 023): Owner can revoke a share link (`DELETE`/`POST` revoke endpoint, owner-only); a revoked or expired link returns 404 on the shared page and the access log records the attempt.
+- [x] AC5: Optional password on a share link, stored hashed, checked before any presigned URL is issued.
 - [x] AC6: moved to and shipped in spec 006 (fail-fast migrations).
 - [x] AC7: moved to and shipped in spec 006 (kyc/review uses requireAdmin).
 
