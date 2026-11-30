@@ -4,6 +4,7 @@ import { desc, eq, ne, and, or, isNull, gte, lte } from 'drizzle-orm';
 import { PageHeader } from '@/components/admin/PageHeader';
 import s from '@/components/portal/dash.module.css';
 import PipelineStepTracker from '@/components/portal/PipelineStepTracker';
+import ProgressEstimate from '@/components/portal/ProgressEstimate';
 import PromoBanner from '@/components/portal/PromoBanner';
 import EmptyState from '@/components/portal/EmptyState';
 import CopyButton from '@/components/portal/CopyButton';
@@ -18,6 +19,7 @@ import { companyDetailsOpen } from '@/lib/catalog/order';
 import { nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, shownStatus, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
+import { RenewalPayments } from '@/components/portal/RenewalPayments';
 import {
   Buildings,
   FolderOpen,
@@ -287,6 +289,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             ) : (
               <PipelineStepTracker steps={COMPANY_STAGES.map((st) => STAGE_LABEL[st])} currentStep={stageStep} />
             )}
+            <ProgressEstimate company={activeCompany} />
           </section>
         )}
 
@@ -301,6 +304,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <DocumentChecklist companyId={activeCompany.id} items={checklist} />
           </section>
         )}
+
+        {activeCompany && <RenewalPayments company={activeCompany} renewals={allRenewals} />}
 
         {/* Deadlines */}
         {allRenewals.length > 0 && (

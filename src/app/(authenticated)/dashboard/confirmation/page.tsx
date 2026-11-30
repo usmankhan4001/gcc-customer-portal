@@ -28,7 +28,12 @@ export default async function ConfirmationPage({ searchParams }: { searchParams:
     <div className="wrap admin-page">
       <PageHeader title={title} />
       <section className="card" role="status">
-        {paid ? (
+        {paid && order.order_type === 'renewal' ? (
+          <>
+            <p style={{ marginTop: 0 }}>Thank you. We have received your renewal payment of {formatMoney(order.amount_total, order.currency)}. We will update you on the renewal.</p>
+            <p><a href={`/api/orders/${order.id}/invoice`}>Download your invoice (PDF)</a></p>
+          </>
+        ) : paid ? (
           <>
             <p style={{ marginTop: 0 }}>Thank you. We have received your payment of {formatMoney(order.amount_total, order.currency)}.</p>
             <h2 style={{ fontSize: 18 }}>What happens next</h2>
@@ -44,7 +49,7 @@ export default async function ConfirmationPage({ searchParams }: { searchParams:
             <p><a href={`/dashboard/confirmation?order=${order.id}`}>Check again</a></p>
           </>
         ) : (
-          <p style={{ marginTop: 0 }}>This payment did not go through. Your dashboard shows the order and how to pay it.</p>
+          <p style={{ marginTop: 0 }}>This payment did not go through. Your dashboard shows the order and its payment status.</p>
         )}
         <Link href="/dashboard" className="btn btn-primary">Go to your dashboard</Link>
       </section>

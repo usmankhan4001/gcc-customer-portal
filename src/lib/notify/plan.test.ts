@@ -25,7 +25,9 @@ describe('renewalMark boundaries', () => {
     [60, 60],
     [31, 60],
     [30, 30],
-    [8, 30],
+    [16, 30],
+    [15, 15],
+    [8, 15],
     [7, 7],
     [1, 7],
     [0, 0],
@@ -55,7 +57,7 @@ describe('renewalMessage', () => {
       const m = renewalMessage(r, company, new Date(t));
       if (m) keys.add(m.dedupeKey);
     }
-    expect([...keys]).toEqual([90, 60, 30, 7, 0, 'overdue'].map((m) => `renewal:r1:2027-03-01:${m}`));
+    expect([...keys]).toEqual([90, 60, 30, 15, 7, 0, 'overdue'].map((m) => `renewal:r1:2027-03-01:${m}`));
   });
 
   it('says the real number of days, goes to all three channels and links to the renewal', () => {
@@ -63,7 +65,7 @@ describe('renewalMessage', () => {
     expect(m.title).toBe('Renewal due in 45 days');
     expect(m.dedupeKey).toBe('renewal:r1:2027-01-12:60');
     expect(m.channels).toEqual(['email', 'whatsapp', 'in_portal']);
-    expect(m.link).toBe('/dashboard?company=c1#renewals');
+    expect(m.link).toBe('/dashboard?company=c1#renewal-payments');
   });
 
   it('words the due date and overdue cases', () => {

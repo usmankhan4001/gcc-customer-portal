@@ -188,7 +188,7 @@ export function staffMessage(
 const plural = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
 /**
- * Renewal reminder. The scheduled one is keyed by the mark (90, 60, 30, 7, due, overdue) and the due date, so a
+ * Renewal reminder. The scheduled one is keyed by the mark (90, 60, 30, 15, 7, due, overdue) and the due date, so a
  * moved date starts again; a manual one is keyed by the day, so a double click cannot send twice.
  * Null when nothing is scheduled yet (more than 90 days away).
  */
@@ -213,11 +213,23 @@ export function renewalMessage(
     message: `The ${renewal.year} ${renewal.type ? RENEWAL_TYPE_LABEL[renewal.type].toLowerCase() : 'renewal'} for ${company.name} ${when}. Open the portal for details, or contact support.`,
     type: days < 0 ? 'warning' : 'action_required',
     category: 'renewal',
-    link: dash(company.id, 'renewals'),
+    link: dash(company.id, 'renewal-payments'),
     channels: ['email', 'whatsapp', 'in_portal'],
     dedupeKey: manual
       ? `renewal:${renewal.id}:manual:${now.toISOString().slice(0, 10)}`
       : `renewal:${renewal.id}:${renewal.dueDate.toISOString().slice(0, 10)}:${mark}`,
+  };
+}
+
+export function renewalPaidMessage(company: CompanyRef, what: string, amount: string, orderId: string): ClientMessage {
+  return {
+    title: 'Renewal payment received',
+    message: `We have received your payment of ${amount} for the ${what} of ${company.name}. We will update you on the renewal. Your invoice is on your dashboard.`,
+    type: 'success',
+    category: 'payment',
+    link: dash(company.id, 'renewals'),
+    channels: ['email', 'in_portal'],
+    dedupeKey: `renewal-paid:${orderId}`,
   };
 }
 

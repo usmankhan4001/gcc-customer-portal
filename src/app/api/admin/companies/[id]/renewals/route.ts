@@ -5,14 +5,15 @@ import { renewals } from '@/lib/db/schema';
 import { RENEWAL_TYPE_LABEL } from '@/lib/admin-ui/renewals';
 import { recordAudit } from '@/lib/staff/audit';
 import { clientCompany } from '@/lib/staff/client';
-import { parseRenewalDate, parseRenewalType } from '@/lib/staff/requests';
+import { parseRenewalDate, parseRenewalFee, parseRenewalType } from '@/lib/staff/requests';
+import { can } from '@/lib/staff/roles';
 import { requireStaff } from '@/lib/staff/session';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Params = { params: Promise<{ id: string }> };
 
-/** POST /api/admin/companies/:id/renewals  { type, dueDate }: record a renewal so reminders run for it. */
+/** POST /api/admin/companies/:id/renewals  { type, dueDate, fee? }: record a renewal so reminders run for it. A fee needs prices.edit. */
 export async function POST(request: NextRequest, { params }: Params) {
   const staff = await requireStaff();
   if (!staff) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -30,6 +31,12 @@ export async function POST(request: NextRequest, { params }: Params) {
   const dueDate = parseRenewalDate(body.dueDate, new Date());
   if (!type || !dueDate) return NextResponse.json({ error: 'Choose a renewal type and a due date.' }, { status: 400 });
 
+  const fee = parseRenewalFee(body.fee);
+  if (!fee.ok) return NextResponse.json({ error: fee.error }, { status: 400 });
+  if (fee.value !== null && !can(staff.dbRole, 'prices.edit')) {
+    return NextResponse.json({ error: 'Only a Super Admin can set a fee.' }, { status: 403 });
+  }
+
   const result = await db.transaction(async (tx) => {
     const found = await clientCompany(tx, staff, id, 'renewals.manage');
     if (!found.ok) return found;
@@ -42,13 +49,13 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (existing) {
       return { ok: false as const, status: 409 as const, error: `${RENEWAL_TYPE_LABEL[type]} ${year} is already recorded. Change its date instead.` };
     }
-    await tx.insert(renewals).values({ company_id: id, renewal_type: type, renewal_year: year, due_date: dueDate });
+    await tx.insert(renewals).values({ company_id: id, renewal_type: type, renewal_year: year, due_date: dueDate, fee_cents: fee.value });
     await recordAudit(tx, staff, {
       action: 'renewal.added',
       entityType: 'company',
       entityId: id,
       companyId: id,
-      details: { type, dueDate: dueDate.toISOString().slice(0, 10) },
+      details: { type, dueDate: dueDate.toISOString().slice(0, 10), ...(fee.value !== null ? { fee: fee.value } : {}) },
     });
     return { ok: true as const };
   });
