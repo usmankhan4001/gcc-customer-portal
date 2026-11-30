@@ -4,6 +4,7 @@ import { desc, eq, ne, and, or, isNull, gte, lte } from 'drizzle-orm';
 import { PageHeader } from '@/components/admin/PageHeader';
 import s from '@/components/portal/dash.module.css';
 import PipelineStepTracker from '@/components/portal/PipelineStepTracker';
+import ProgressEstimate from '@/components/portal/ProgressEstimate';
 import PromoBanner from '@/components/portal/PromoBanner';
 import EmptyState from '@/components/portal/EmptyState';
 import CopyButton from '@/components/portal/CopyButton';
@@ -288,6 +289,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             ) : (
               <PipelineStepTracker steps={COMPANY_STAGES.map((st) => STAGE_LABEL[st])} currentStep={stageStep} />
             )}
+            <ProgressEstimate company={activeCompany} />
           </section>
         )}
 
