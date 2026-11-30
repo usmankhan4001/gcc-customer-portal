@@ -44,13 +44,15 @@ export async function createCheckoutSession(params: {
             },
           ],
       mode: 'payment',
-      customer_email: params.customerEmail,
+      customer_email: params.customerEmail || undefined,
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,
       // snake_case to match what api/webhooks/stripe/route.ts reads —
       // this was the checkout<->webhook mismatch that silently dropped
       // every completed payment.
       metadata: { order_id: params.orderId, company_id: params.companyId },
+      // Copied to the payment and its charge, so declines and refunds can be traced to the order.
+      payment_intent_data: { metadata: { order_id: params.orderId, company_id: params.companyId } },
     });
     return session;
   } catch (error) {
