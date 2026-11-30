@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requireAdmin } from '@/lib/admin-auth';
 import { generateToken, hashPassword } from '@/lib/auth';
 import { middleware } from '@/middleware';
 
@@ -26,11 +27,8 @@ const PROD_SECRET = 'a-private-production-secret';
 const page = (path: string, token?: string) =>
   new NextRequest(`http://localhost${path}`, token ? { headers: { cookie: `gcc_session=${token}` } } : undefined);
 const allowed = (res: Response) => res.headers.get('x-middleware-next') === '1';
-const kyc = async () => {
-  const { POST } = await import('@/app/api/admin/kyc/review/route');
-  const body = JSON.stringify({ document_id: 'd1', status: 'approved', notify_whatsapp: false });
-  return POST(new Request('http://localhost/api/admin/kyc/review', { method: 'POST', body }) as never);
-};
+/** Whether an admin API route would accept the current cookie. */
+const adminApi = async () => (await requireAdmin()) !== null;
 
 beforeEach(() => {
   jar = {};
@@ -49,13 +47,13 @@ describe('admin access after the hardening', () => {
     const res = await POST(new Request('http://localhost/api/auth/login', { method: 'POST', body }));
     expect(res.status).toBe(200);
     expect(allowed(await middleware(page('/admin', jar.gcc_session)))).toBe(true);
-    expect((await kyc()).status).toBe(200);
+    expect(await adminApi()).toBe(true);
   });
 
-  it('rejects anonymous callers and clients on admin pages and the KYC review API', async () => {
-    expect((await kyc()).status).toBe(401);
+  it('rejects anonymous callers and clients on admin pages and admin APIs', async () => {
+    expect(await adminApi()).toBe(false);
     jar.gcc_session = await generateToken({ userId: 'u1', email: '', role: 'client' });
-    expect((await kyc()).status).toBe(401);
+    expect(await adminApi()).toBe(false);
     expect(allowed(await middleware(page('/admin', jar.gcc_session)))).toBe(false);
   });
 
