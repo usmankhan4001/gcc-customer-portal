@@ -20,7 +20,7 @@ The first run sends what is already due for existing data: one overdue notice pe
 | Trigger | When | Channels |
 | :--- | :--- | :--- |
 | Required document still missing (counted from payment, or from the rejection) | 3 and 7 days | Email, WhatsApp |
-| Renewal not paid or renewed | 90, 60, 30, 7 days before, due date, once when overdue | Email, WhatsApp, in-portal |
+| Renewal not paid or renewed | 90, 60, 30, 15, 7 days before, due date, once when overdue | Email, WhatsApp, in-portal |
 | Still at Signatures pending | 2 days | Email, WhatsApp |
 | On hold waiting on the client, nothing uploaded since | 5 days | Email |
 
