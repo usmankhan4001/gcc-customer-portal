@@ -198,7 +198,7 @@ function AuthPageInner() {
       <div className="max-w-md w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl sm:rounded-3xl p-6 sm:p-9 shadow-[0_10px_25px_-5px_rgba(10,20,47,0.08)]">
         {/* Header */}
         <div className="mb-6 text-center">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#F26522] block mb-1">
+          <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-[var(--orange-text)]">
             {authMethod === "register" ? "Create Account" : "Member Access"}
           </span>
           <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
@@ -212,15 +212,16 @@ function AuthPageInner() {
         </div>
 
         {/* Method Tabs */}
-        <div className="grid grid-cols-3 gap-1 bg-[#F1F5F9] p-1 rounded-full mb-6 text-xs font-bold">
+        <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-hover)] p-1 text-sm font-bold">
           <button
             type="button"
+            aria-pressed={authMethod === "password"}
             onClick={() => {
               setAuthMethod("password");
               setError("");
               setInfoMessage("");
             }}
-            className={`py-2 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
               authMethod === "password"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -231,12 +232,13 @@ function AuthPageInner() {
           </button>
           <button
             type="button"
+            aria-pressed={authMethod === "otp"}
             onClick={() => {
               setAuthMethod("otp");
               setError("");
               setInfoMessage("");
             }}
-            className={`py-2 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
               authMethod === "otp"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -247,12 +249,13 @@ function AuthPageInner() {
           </button>
           <button
             type="button"
+            aria-pressed={authMethod === "register"}
             onClick={() => {
               setAuthMethod("register");
               setError("");
               setInfoMessage("");
             }}
-            className={`py-2 rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg transition-all ${
               authMethod === "register"
                 ? "bg-[#FFFFFF] text-[#0F172A] shadow-sm"
                 : "text-[#64748B] hover:text-[#0F172A]"
@@ -264,14 +267,14 @@ function AuthPageInner() {
         </div>
 
         {error && (
-          <div className="mb-5 p-3.5 bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA] rounded-xl text-xs font-semibold flex items-center gap-2">
+          <div role="alert" className="mb-5 flex items-center gap-2 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
             <span>⚠️</span>
             <span>{error}</span>
           </div>
         )}
 
         {infoMessage && (
-          <div className="mb-5 p-3.5 bg-[#EFF6FF] text-[#1B4FD8] border border-[#BFDBFE] rounded-xl text-xs font-semibold flex items-center gap-2">
+          <div role="status" className="mb-5 flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--blue-lt)] p-3 text-sm font-semibold text-[var(--blue-dk)]">
             <span>ℹ️</span>
             <span>{infoMessage}</span>
           </div>
@@ -281,7 +284,7 @@ function AuthPageInner() {
         {authMethod === "password" && (
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             <div>
-              <label htmlFor="identifier" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="identifier" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 Email Address or WhatsApp Number
               </label>
               <div className="relative">
@@ -291,8 +294,9 @@ function AuthPageInner() {
                   id="identifier"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="admin@gccstartup.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  placeholder="you@example.com or +971501234567"
+                  autoComplete="username"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -300,7 +304,7 @@ function AuthPageInner() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 Password
               </label>
               <div className="relative">
@@ -311,7 +315,7 @@ function AuthPageInner() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -320,7 +324,7 @@ function AuthPageInner() {
 
             {needsCode && (
               <div>
-                <label htmlFor="code" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                <label htmlFor="code" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                   Authenticator Code
                 </label>
                 <input
@@ -331,7 +335,7 @@ function AuthPageInner() {
                   maxLength={6}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  className="w-full px-4 py-2.5 text-center text-lg tracking-widest font-mono border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                   autoFocus
@@ -342,7 +346,7 @@ function AuthPageInner() {
             <button
               type="submit"
               disabled={isLoading || !identifier || !password}
-              className="w-full bg-[#F26522] hover:bg-[#0A142F] text-white font-bold py-3.5 px-6 rounded-full transition-all duration-300 disabled:opacity-50 flex justify-center items-center gap-2 text-sm shadow-[0_4px_14px_rgba(242,101,34,0.25)] cursor-pointer"
+              className="btn btn-primary w-full"
             >
               {isLoading ? <CircleNotch className="w-4 h-4 animate-spin" /> : "Sign In with Password"}
             </button>
@@ -355,7 +359,7 @@ function AuthPageInner() {
             {step === 1 ? (
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div>
-                  <label htmlFor="phone" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                  <label htmlFor="phone" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                     WhatsApp Phone Number
                   </label>
                   <PhoneInputWithCountry
@@ -369,7 +373,7 @@ function AuthPageInner() {
                 <button
                   type="submit"
                   disabled={isLoading || !phoneNumber.trim()}
-                  className="w-full bg-[#16A34A] hover:bg-[#15803D] text-white font-bold py-3.5 px-6 rounded-full transition-all duration-300 disabled:opacity-50 flex justify-center items-center gap-2 text-sm shadow-[0_4px_14px_rgba(22,163,74,0.25)] cursor-pointer"
+                  className="btn btn-primary w-full"
                 >
                   {isLoading ? <CircleNotch className="w-4 h-4 animate-spin" /> : <WhatsappLogo className="w-5 h-5" />}
                   Send WhatsApp Code
@@ -378,7 +382,7 @@ function AuthPageInner() {
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-4">
                 <div>
-                  <label htmlFor="otp" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+                  <label htmlFor="otp" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                     6-Digit Verification Code
                   </label>
                   <input
@@ -388,7 +392,7 @@ function AuthPageInner() {
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="123456"
                     maxLength={6}
-                    className="w-full px-4 py-2.5 text-center text-lg tracking-widest font-mono border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                    className="min-h-12 w-full rounded-lg border border-[var(--border)] px-4 text-center font-mono text-lg tracking-widest text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                     disabled={isLoading}
                     required
                   />
@@ -397,7 +401,7 @@ function AuthPageInner() {
                 <button
                   type="submit"
                   disabled={isLoading || otp.length !== 6}
-                  className="w-full bg-[#F26522] hover:bg-[#0A142F] text-white font-bold py-3.5 px-6 rounded-full transition-all duration-300 disabled:opacity-50 flex justify-center items-center gap-2 text-sm shadow-[0_4px_14px_rgba(242,101,34,0.25)] cursor-pointer"
+                  className="btn btn-primary w-full"
                 >
                   {isLoading ? <CircleNotch className="w-4 h-4 animate-spin" /> : "Verify & Sign In"}
                 </button>
@@ -410,7 +414,7 @@ function AuthPageInner() {
                       setOtp("");
                       setError("");
                     }}
-                    className="text-xs font-bold text-[#64748B] hover:text-[#0F172A]"
+                    className="min-h-11 cursor-pointer px-2 text-sm font-bold underline"
                   >
                     &larr; Change Phone Number
                   </button>
@@ -424,7 +428,7 @@ function AuthPageInner() {
         {authMethod === "register" && (
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
-              <label htmlFor="regName" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="regName" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 Full Legal Name
               </label>
               <div className="relative">
@@ -435,7 +439,7 @@ function AuthPageInner() {
                   value={regFullName}
                   onChange={(e) => setRegFullName(e.target.value)}
                   placeholder="Tariq Al-Mansoor"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -443,7 +447,7 @@ function AuthPageInner() {
             </div>
 
             <div>
-              <label htmlFor="regEmail" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="regEmail" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 Email Address
               </label>
               <div className="relative">
@@ -454,7 +458,7 @@ function AuthPageInner() {
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="tariq@example.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -462,7 +466,7 @@ function AuthPageInner() {
             </div>
 
             <div>
-              <label htmlFor="regPassword" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="regPassword" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 Create Password (min. 6 characters)
               </label>
               <div className="relative">
@@ -473,7 +477,7 @@ function AuthPageInner() {
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
+                  className="min-h-12 w-full rounded-lg border border-[var(--border)] pl-10 pr-3.5 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
                   disabled={isLoading}
                   required
                 />
@@ -481,7 +485,7 @@ function AuthPageInner() {
             </div>
 
             <div>
-              <label htmlFor="regPhone" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
+              <label htmlFor="regPhone" className="mb-1.5 block text-sm font-semibold text-[var(--text)]">
                 WhatsApp Phone Number (Optional)
               </label>
               <PhoneInputWithCountry
@@ -496,9 +500,9 @@ function AuthPageInner() {
             <button
               type="submit"
               disabled={isLoading || !regFullName || !regEmail || regPassword.length < 6}
-              className="w-full bg-[#F26522] hover:bg-[#0A142F] text-white font-bold py-3.5 px-6 rounded-full transition-all duration-300 disabled:opacity-50 flex justify-center items-center gap-2 text-sm shadow-[0_4px_14px_rgba(242,101,34,0.25)] cursor-pointer"
+              className="btn btn-primary w-full"
             >
-              {isLoading ? <CircleNotch className="w-4 h-4 animate-spin" /> : "Create Account &amp; Access Portal"}
+              {isLoading ? <CircleNotch className="w-4 h-4 animate-spin" /> : "Create account"}
             </button>
           </form>
         )}
@@ -506,34 +510,34 @@ function AuthPageInner() {
         {/* Footer info & Guided wizard link */}
         <div className="mt-8 pt-5 border-t border-[#E2E8F0] text-center space-y-2">
           {authMethod !== "register" ? (
-            <p className="text-xs text-[#64748B]">
+            <p className="text-sm text-[var(--text-tertiary)]">
               New to GCC Startup?{" "}
               <button
                 type="button"
                 onClick={() => setAuthMethod("register")}
-                className="text-[#F26522] font-bold hover:underline cursor-pointer"
+                className="inline-flex min-h-11 cursor-pointer items-center font-bold text-[var(--orange-text)] underline"
               >
                 Create an Account &rarr;
               </button>
             </p>
           ) : (
-            <p className="text-xs text-[#64748B]">
+            <p className="text-sm text-[var(--text-tertiary)]">
               Already have an account?{" "}
               <button
                 type="button"
                 onClick={() => setAuthMethod("password")}
-                className="text-[#0A142F] font-bold hover:underline cursor-pointer"
+                className="inline-flex min-h-11 cursor-pointer items-center font-bold underline"
               >
                 Sign In &rarr;
               </button>
             </p>
           )}
 
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-sm text-[var(--text-tertiary)]">
             Need a tailored corporate package?{" "}
             <Link
               href={`/onboarding${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}
-              className="text-[#0A142F] font-semibold hover:underline inline-flex items-center gap-1"
+              className="inline-flex min-h-11 items-center gap-1 font-semibold underline"
             >
               Start Guided Onboarding <ArrowRight className="w-3 h-3" />
             </Link>
