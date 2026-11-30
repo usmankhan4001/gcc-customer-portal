@@ -14,22 +14,32 @@ const r2 = new S3Client({
     accessKeyId: process.env.R2_ACCESS_KEY_ID!,
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
   },
+  // The default signs the checksum of an empty body into upload links.
+  requestChecksumCalculation: 'WHEN_REQUIRED',
 });
 
 const BUCKET_NAME = process.env.R2_BUCKET_NAME!;
 
+/** False when file storage has not been set up; callers say so instead of issuing links that cannot work. */
+export function storageConfigured(): boolean {
+  return ['R2_ENDPOINT', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'].every((name) => process.env[name]);
+}
+
 export async function getPresignedUploadUrl(
   key: string,
   contentType: string,
-  expiresIn: number = 3600
+  expiresIn: number = 3600,
+  contentLength?: number
 ): Promise<string> {
   try {
     const command = new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
       ContentType: contentType,
+      ContentLength: contentLength,
     });
-    return await getSignedUrl(r2, command, { expiresIn });
+    // Signing content-type makes storage refuse any type other than the one that was allowed.
+    return await getSignedUrl(r2, command, { expiresIn, signableHeaders: new Set(['content-type']) });
   } catch (error) {
     console.error('Failed to generate presigned upload URL:', error);
     throw error;

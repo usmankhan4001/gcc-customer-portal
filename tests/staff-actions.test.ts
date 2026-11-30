@@ -62,7 +62,11 @@ const requireStaff = vi.fn();
 vi.mock('@/lib/staff/session', () => ({ requireStaff: () => requireStaff() }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 't' }) }) }));
 vi.mock('@/lib/auth', () => ({ verifyToken: async () => ({ userId: 'u1', role: 'client', email: 'client@example.test' }) }));
-vi.mock('@aws-sdk/s3-request-presigner', () => ({ getSignedUrl: async () => 'https://storage.test/put' }));
+vi.mock('@/lib/r2', () => ({
+  storageConfigured: () => true,
+  getPresignedUploadUrl: async () => 'https://storage.test/put',
+  getFileInfo: async () => ({ size: 10, contentType: 'application/pdf' }),
+}));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const NOW = new Date('2026-11-28T06:00:00Z');
@@ -233,10 +237,12 @@ describe('POST /api/admin/companies/:id/document-requests', () => {
 });
 
 describe('uploading a custom requested document', () => {
-  const upload = async () =>
-    (await import('@/app/api/vault/presign/route')).POST(
-      post({ company_id: ID, requirement_key: 'custom:abc', file_name: 'letter.pdf', file_size: 10, mime_type: 'application/pdf' }),
-    );
+  const call = async (step: 'presign' | 'confirm', extra: Record<string, unknown>) => {
+    const route = step === 'presign' ? await import('@/app/api/vault/presign/route') : await import('@/app/api/vault/confirm/route');
+    const file = { company_id: ID, requirement_key: 'custom:abc', file_name: 'letter.pdf', file_size: 10, mime_type: 'application/pdf' };
+    return route.POST(post({ ...file, ...extra }));
+  };
+  const upload = () => call('presign', { two_step: true });
   const saved = () => ops.filter((o) => o.kind === 'insert' && o.table === documents);
   const asks = (table: unknown) => new PgDialect().sqlToQuery(ops.find((o) => o.table === table)!.where as never).params;
   beforeEach(() => {
@@ -256,11 +262,13 @@ describe('uploading a custom requested document', () => {
     expect(saved()).toHaveLength(0);
   });
 
-  it('is saved against the request', async () => {
+  it('is saved against the request once the file has arrived', async () => {
     rows.set(documentRequests, [{ key: 'custom:abc' }]);
     const res = await upload();
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ upload_url: 'https://storage.test/put' });
+    expect(saved()).toHaveLength(0);
+    expect((await call('confirm', { r2_key: 'vault/u1/2026/11/abc_letter.pdf' })).status).toBe(200);
     expect(saved()[0].values).toMatchObject({ requirement_key: 'custom:abc', category: 'other', company_id: ID, user_id: 'u1' });
   });
 });

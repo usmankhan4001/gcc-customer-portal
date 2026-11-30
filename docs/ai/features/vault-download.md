@@ -15,7 +15,7 @@ The `/vault` page lists the signed-in user's active documents; the download icon
 - `src/lib/r2.ts:38-52` - `getPresignedDownloadUrl(key, expiresIn=3600)`.
 - `src/app/(authenticated)/vault/page.tsx:22-128` - list query and rendering.
 - `src/lib/db/schema.ts:94` documents, `:144` document_access_log.
-- Same helper is reused by `src/app/vault/shared/[token]/page.tsx` (see [share-links](share-links.md)).
+- Same helper is reused by `src/app/api/vault/share/open/route.ts` with a 300 s lifetime (see [share-links](share-links.md)).
 
 ## Request / response contract
 `GET /api/vault/{id}/download` (cookie `gcc_session`; no body).
