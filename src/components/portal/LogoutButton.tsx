@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SignOut } from '@phosphor-icons/react';
+import { stopPushOnThisDevice } from '@/lib/browser-push';
 
 export default function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
@@ -11,6 +12,7 @@ export default function LogoutButton({ className }: { className?: string }) {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
+      await stopPushOnThisDevice();
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       router.push('/auth');

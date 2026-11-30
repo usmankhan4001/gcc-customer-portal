@@ -187,6 +187,7 @@ describe('internal notes', () => {
     const using = (pattern: RegExp) => files.filter((f) => pattern.test(readFileSync(path.join(src, f), 'utf8'))).sort();
     expect(using(/clientNotes|client_notes/)).toEqual([
       'app/api/admin/clients/[id]/notes/route.ts',
+      'lib/account/delete.ts', // erases them when the client deletes the account; never returns them
       'lib/db/schema.ts',
       'lib/staff/client-record.ts',
     ]);

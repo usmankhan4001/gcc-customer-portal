@@ -9,6 +9,7 @@
  * 5. Direct login JWT sessions for instant browser cookie injection
  *
  * Run with: npx tsx scripts/seed-test-users.ts
+ * Local databases only: these accounts have published passwords. There is deliberately no HTTP route for this.
  */
 
 import 'dotenv/config';
@@ -16,8 +17,14 @@ import { db } from '../src/lib/db';
 import { users, companies, documents } from '../src/lib/db/schema';
 import { hashPassword, generateToken } from '../src/lib/auth';
 import { eq } from 'drizzle-orm';
+import { isLocalDatabase } from './local-only';
 
 async function main() {
+  if (!isLocalDatabase(process.env.DATABASE_URL) || process.env.NODE_ENV === 'production') {
+    console.error('Refusing to seed: DATABASE_URL must point at a database on this machine.');
+    process.exit(1);
+  }
+
   console.log('\n======================================================');
   console.log('  GCCStartup Test User & Sandbox Seeder');
   console.log('======================================================\n');

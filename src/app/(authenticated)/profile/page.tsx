@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { eq } from 'drizzle-orm';
 import { Bell } from '@phosphor-icons/react/dist/ssr';
+import AlertPreferences from '@/components/portal/AlertPreferences';
+import AppDevices from '@/components/portal/AppDevices';
 import BannerHeader from '@/components/portal/BannerHeader';
 import LogoutButton from '@/components/portal/LogoutButton';
 import PushNotificationToggle from '@/components/portal/PushNotificationToggle';
@@ -13,6 +15,8 @@ function initials(name: string | null, fallback: string): string {
   const parts = name.trim().split(/\s+/);
   return (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '');
 }
+
+const linkStyle = { display: 'inline-flex', alignItems: 'center', minHeight: 44 };
 
 export default async function Profile() {
   const session = await getServerSession();
@@ -78,7 +82,16 @@ export default async function Profile() {
           <PushNotificationToggle />
         </div>
 
+        {user && <AlertPreferences email={user.email_alerts_enabled} whatsapp={user.whatsapp_alerts_enabled} />}
+
+        <AppDevices />
+
         <LogoutButton />
+
+        <p style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-4)', margin: 0 }}>
+          <Link href="/legal/privacy" style={linkStyle}>Privacy policy</Link>
+          <Link href="/profile/delete-account" style={linkStyle}>Delete account</Link>
+        </p>
       </div>
     </div>
   );

@@ -14,6 +14,8 @@ export const SYSTEM_EVENT_NAMESPACES = [
   'consent',
   'compliance',
   'system',
+  'app',
+  'push',
 ] as const;
 
 export const STANDARD_EVENT_TYPES = [
@@ -36,6 +38,8 @@ export const STANDARD_EVENT_TYPES = [
   'consent.revoked',
   'system.alert',
   'system.error',
+  'app.installed',
+  'push.opted_in',
 ] as const;
 
 export type StandardEventType = (typeof STANDARD_EVENT_TYPES)[number];

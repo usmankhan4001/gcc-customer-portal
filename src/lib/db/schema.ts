@@ -59,6 +59,8 @@ export const users = pgTable('users', {
   totp_secret: text('totp_secret'),
   totp_enabled: boolean('totp_enabled').default(false).notNull(),
   last_login_at: timestamp('last_login_at'),
+  // Set when a client deleted their account: the row stays as an anonymous placeholder and no session for it works.
+  deleted_at: timestamp('deleted_at'),
   created_at: timestamp('created_at').defaultNow().notNull(),
   updated_at: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -671,6 +673,48 @@ export const tasks = pgTable(
   },
   (t) => [index('tasks_owner_idx').on(t.owner_id, t.due_at), index('tasks_company_idx').on(t.company_id)],
 );
+
+// ---------------------------------------------------------------------------
+// Mobile app: sign-in sessions, native push tokens, and files waiting to be removed after account deletion.
+// ---------------------------------------------------------------------------
+
+// One row per signed-in app device. Only the hash of the current refresh token is stored (src/lib/app-auth.ts).
+export const appSessions = pgTable(
+  'app_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').references(() => users.id).notNull(),
+    token_hash: text('token_hash').notNull(),
+    device_name: text('device_name').notNull(),
+    platform: text('platform', { enum: ['android', 'ios', 'web'] }).notNull(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+    last_used_at: timestamp('last_used_at').defaultNow().notNull(),
+    expires_at: timestamp('expires_at').notNull(),
+    revoked_at: timestamp('revoked_at'),
+    revoked_reason: text('revoked_reason'), // signed_out | removed_device | reuse_detected | account_unavailable
+  },
+  (t) => [index('app_sessions_user_idx').on(t.user_id)],
+);
+
+// FCM registration tokens. Browser Web Push subscriptions stay in push_subscriptions.
+export const deviceTokens = pgTable(
+  'device_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').references(() => users.id).notNull(),
+    platform: text('platform', { enum: ['android', 'ios'] }).notNull(),
+    token: text('token').notNull().unique(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+    last_seen_at: timestamp('last_seen_at').defaultNow().notNull(),
+  },
+  (t) => [index('device_tokens_user_idx').on(t.user_id)],
+);
+
+// Storage keys still to delete. No user reference on purpose: it must survive the account it came from.
+export const pendingFileDeletions = pgTable('pending_file_deletions', {
+  r2_key: text('r2_key').primaryKey(),
+  created_at: timestamp('created_at').defaultNow().notNull(),
+});
 
 // ---------------------------------------------------------------------------
 // client_notes: internal staff-only notes on a client record. Never read by any client-facing page or API.

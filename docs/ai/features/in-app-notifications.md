@@ -73,3 +73,6 @@ None. Worth writing (vitest, mock `@/lib/db` like `tests/auth-routes.test.ts`):
 
 ## Related features
 [web-push](web-push.md), [whatsapp-inbound-webhook](whatsapp-inbound-webhook.md), [stripe-webhook](stripe-webhook.md), [whatsapp-outbound](whatsapp-outbound.md), [session-and-route-guard](session-and-route-guard.md), [client-dashboard](client-dashboard.md)
+
+## Update (spec 025, 2026-11-30)
+Client messages are now also pushed to browsers and app devices and `push_status` is set (see [web-push](web-push.md)). Email and WhatsApp choices are editable on the profile. The list and read routes still accept the cookie only. Statements above that contradict this are superseded.

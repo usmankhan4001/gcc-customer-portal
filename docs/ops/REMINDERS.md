@@ -11,7 +11,7 @@
    ```
    From outside the server: `curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://portal.gccstartup.com/api/cron/reminders`
 
-The response is `{"due":n,"sent":n,"alreadySent":n,"failed":n}`. `alreadySent` is normal: a reminder stays due until the next mark, and is skipped once recorded. `sent` means recorded and handed to the channels. A non-200 status means the run, or at least one reminder, failed; running again is safe.
+The response is `{"due":n,"sent":n,"alreadySent":n,"failed":n,"taskAlerts":{...},"fileDeletions":{"deleted":n,"failed":n}}`. The same run deletes files of deleted accounts that are still waiting, so it must stay scheduled. `alreadySent` is normal: a reminder stays due until the next mark, and is skipped once recorded. `sent` means recorded and handed to the channels. A non-200 status means the run, or at least one reminder, failed; running again is safe.
 
 ## Before the first run
 The first run sends what is already due for existing data: one overdue notice per overdue renewal, one reminder per company with documents missing for 3 days or more, plus signature and inactivity reminders. Review old and test companies and renewal rows first. Do not point staging at real client contacts.

@@ -1,131 +1,95 @@
-const CACHE_NAME = 'gccstartup-v1';
-const STATIC_CACHE = 'gccstartup-static-v1';
-const DYNAMIC_CACHE = 'gccstartup-dynamic-v1';
+// Service worker. Rule: pages and API responses are never stored. They hold personal data and a phone can be shared.
+const CACHE = 'gcc-static-v2';
+const OFFLINE_URL = '/offline.html';
+const PRECACHE = [OFFLINE_URL, '/manifest.json', '/icons/icon-192.png', '/icons/icon-72.png'];
 
-const STATIC_ASSETS = [
-  '/',
-  '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-];
-
-// Install: cache static assets
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
   self.skipWaiting();
 });
 
-// Activate: clean old caches
+// Removes every other cache, including the v1 caches that held pages.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys
-          .filter((key) => key !== STATIC_CACHE && key !== DYNAMIC_CACHE)
-          .map((key) => caches.delete(key))
-      );
-    })
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch: network-first for API, cache-first for static
+// Only files that are the same for every visitor.
+function isStaticAsset(url) {
+  return (
+    url.origin === self.location.origin &&
+    (/^\/(_next\/static|icons|fonts)\//.test(url.pathname) || url.pathname === '/manifest.json')
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  const url = new URL(request.url);
-
-  // Skip non-GET requests
   if (request.method !== 'GET') return;
 
-  // Skip API calls and external requests
-  if (url.pathname.startsWith('/api') || url.origin !== self.location.origin) {
-    event.respondWith(
-      fetch(request).catch(() => {
-        return new Response('Offline', { status: 503 });
-      })
-    );
+  // Pages come from the network every time; offline shows a page with nothing personal on it.
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
     return;
   }
 
-  // Network-first for navigation requests
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(DYNAMIC_CACHE).then((cache) => cache.put(request, clone));
+  // Everything that is not a static file (API calls, page data) is left to the browser.
+  if (!isStaticAsset(new URL(request.url))) return;
+
+  // shortcut: old build files stay cached until CACHE is renamed. Cap the entries if storage grows.
+  event.respondWith(
+    caches.match(request).then(
+      (cached) =>
+        cached ||
+        fetch(request).then(async (response) => {
+          if (response.ok) await (await caches.open(CACHE)).put(request, response.clone());
           return response;
         })
-        .catch(() => {
-          return caches.match(request).then((cached) => {
-            return cached || caches.match('/');
-          });
-        })
-    );
+    )
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data;
+  try {
+    data = event.data.json();
+  } catch {
     return;
   }
-
-  // Cache-first for static assets (images, fonts, etc.)
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(request).then((response) => {
-        // Only cache successful responses from same origin
-        if (response.ok && url.origin === self.location.origin) {
-          const clone = response.clone();
-          caches.open(DYNAMIC_CACHE).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      });
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'GCCStartup', {
+      body: data.body || 'You have a new update from GCCStartup.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-72.png',
+      data: data.url || '/notifications',
+      tag: data.tag || 'gccstartup-notification',
+      renotify: true,
     })
   );
 });
 
-// Push notifications
-self.addEventListener('push', (event) => {
-  if (!event.data) return;
-
-  const data = event.data.json();
-
-  const options = {
-    body: data.body || 'You have a new update from GCCStartup.',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-72.png',
-    vibrate: [100, 50, 100],
-    data: data.url || '/',
-    actions: data.actions || [],
-    tag: data.tag || 'gccstartup-notification',
-    renotify: true,
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'GCCStartup', options)
-  );
-});
-
-// Notification click
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-
-  const url = event.notification.data || '/';
+  // Only ever opens a page of this portal.
+  let target = new URL(event.notification.data || '/notifications', self.location.origin);
+  if (target.origin !== self.location.origin) target = new URL('/notifications', self.location.origin);
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.focus();
-          client.navigate(url);
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+      const open = list.find((client) => new URL(client.url).origin === self.location.origin);
+      if (open) {
+        try {
+          await open.focus();
+          await open.navigate(target.href);
           return;
+        } catch {
+          // a window this worker does not control cannot be navigated
         }
       }
-      if (clients.openWindow) {
-        clients.openWindow(url);
-      }
+      await self.clients.openWindow(target.href);
     })
   );
 });
