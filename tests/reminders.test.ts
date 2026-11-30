@@ -80,6 +80,14 @@ describe('runReminders', () => {
     expect(sendUpdateEmail).toHaveBeenCalledTimes(1);
   });
 
+  it('sends the 60, 30 and 15 day reminders once each over daily runs', async () => {
+    const { runReminders } = await import('@/lib/notify/run');
+    // Daily from 60 days before the due date to 8 days before it.
+    for (let left = 60; left >= 8; left--) await runReminders(new Date(DUE.getTime() - left * 86_400_000 + 6 * 3_600_000));
+    expect([...keys]).toEqual([60, 30, 15].map((mark) => `renewal:${RENEWAL_ID}:2026-12-28:${mark}`));
+    expect(sendUpdateEmail).toHaveBeenCalledTimes(3);
+  });
+
   it('sends the next mark when it is reached', async () => {
     const { runReminders } = await import('@/lib/notify/run');
     await runReminders(NOW);

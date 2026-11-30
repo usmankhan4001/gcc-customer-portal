@@ -20,6 +20,7 @@ import { requireStaffPage } from '@/lib/staff/session';
 import { can, canOnClient, STAFF_ROLES } from '@/lib/staff/roles';
 import { auditFor } from '@/lib/staff/queries';
 import { COMPANY_STAGES, capabilityForMove, STAGE_LABEL } from '@/lib/staff/stages';
+import { formatMoney } from '@/lib/catalog/quote';
 import { REVIEW_LABEL } from '@/lib/staff/documents';
 import { BANK_LABEL, formatDate, formatDateTime, stageBadgeClass, stageLabel, TIER_LABEL, WAITING_LABEL } from '@/lib/staff/ui';
 
@@ -58,7 +59,20 @@ function describe(action: string, d: Record<string, unknown> | null): string {
       return `Message to the client: ${x.title}`;
     case 'renewal.added':
       return `Added ${renewalName(x.type as RenewalType)} due ${formatDate(String(x.dueDate))}`;
+    case 'renewal.checkout_started':
+      return `Client started a renewal payment of ${formatMoney(Number(x.amount), String(x.currency))}`;
+    case 'renewal.paid':
+      return `Renewal ${x.year} paid online${x.nextDueDate ? `; next one recorded for ${formatDate(String(x.nextDueDate))}` : ''}`;
+    case 'order.paid':
+      return `Payment received: ${formatMoney(Number(x.amount), String(x.currency))}`;
+    case 'order.payment_failed':
+      return x.kind === 'expired' ? 'Checkout expired unpaid' : `Payment failed${x.reason ? `: ${x.reason}` : ''}`;
+    case 'order.refunded':
+      return `Payment refunded: ${formatMoney(Number(x.amount), String(x.currency))}`;
+    case 'order.refund_noted':
+      return `Refund of ${formatMoney(Number(x.amount), String(x.currency))} noted; order status unchanged`;
     case 'renewal.updated':
+      if (x.fee !== undefined) return x.fee === null ? 'Renewal fee removed' : `Renewal fee set to ${formatMoney(Number(x.fee), 'usd')}`;
       return `Renewal changed from ${RENEWAL_STATUS_LABEL[String(x.from)] ?? x.from} to ${RENEWAL_STATUS_LABEL[String(x.to)] ?? x.to}`;
     case 'reminder.sent':
       return `Reminder to the client: ${x.title}`;
@@ -332,24 +346,27 @@ export default async function CompanyRecordPage({
 
           {tab === 'renewals' && (
             <>
-              {mayRenew && <RenewalAddForm companyId={id} />}
+              {mayRenew && <RenewalAddForm companyId={id} canPrice={can(staff.dbRole, 'prices.edit')} />}
               <div className="admin-table-card">
                 {companyRenewals.length === 0 ? (
                   <div className="cl-empty"><p>No renewals recorded.</p></div>
                 ) : (
                   <div className="admin-table-wrap">
                     <table className="admin-table">
-                      <thead><tr><th>Renewal</th><th>Due</th><th>Status</th>{mayRenew && <th className="is-right">Actions</th>}</tr></thead>
+                      <thead><tr><th>Renewal</th><th>Due</th><th>Fee</th><th>Status</th>{mayRenew && <th className="is-right">Actions</th>}</tr></thead>
                       <tbody>
                         {companyRenewals.map((r) => (
                           <tr key={r.id}>
                             <td><strong>{renewalName(r.renewal_type)}</strong> {r.renewal_year}</td>
                             <td>{formatDate(r.due_date)}</td>
+                            <td>{r.fee_cents ? formatMoney(r.fee_cents, 'usd') : 'Not set'}</td>
                             <td>{RENEWAL_STATUS_LABEL[r.status]}</td>
                             {mayRenew && (
                               <td className="is-right">
                                 <RenewalActions
-                                  key={`${r.status}:${r.due_date.getTime()}`}
+                                  key={`${r.status}:${r.due_date.getTime()}:${r.fee_cents}`}
+                                  fee={r.fee_cents ? (r.fee_cents / 100).toFixed(2) : ''}
+                                  canPrice={can(staff.dbRole, 'prices.edit')}
                                   renewalId={r.id}
                                   status={r.status}
                                   dueDate={r.due_date.toISOString().slice(0, 10)}

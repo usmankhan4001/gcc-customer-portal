@@ -412,6 +412,8 @@ export const renewals = pgTable('renewals', {
     .default('upcoming')
     .notNull(),
   order_id: uuid('order_id').references(() => orders.id),
+  // US cents, set by staff. Null = fee not known yet, so no online payment is offered.
+  fee_cents: integer('fee_cents'),
   created_at: timestamp('created_at').defaultNow().notNull(),
 });
 

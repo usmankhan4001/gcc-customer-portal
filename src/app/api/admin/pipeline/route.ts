@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq, or } from 'drizzle-orm';
+import { desc, eq, ne, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/lib/db';
 import { companies, users, orders } from '@/lib/db/schema';
@@ -51,6 +51,8 @@ export async function GET() {
         created_at: orders.created_at,
       })
       .from(orders)
+      // The card shows the application's order, not a later renewal invoice.
+      .where(ne(orders.order_type, 'renewal'))
       .orderBy(desc(orders.created_at));
 
     const orderMap = new Map<string, (typeof companyOrders)[0]>();

@@ -9,7 +9,7 @@ export function daysUntilDue(due: Date, now: Date): number {
   return utcDay(due) - utcDay(now);
 }
 
-export type RenewalMark = 90 | 60 | 30 | 7 | 0 | 'overdue';
+export type RenewalMark = 90 | 60 | 30 | 15 | 7 | 0 | 'overdue';
 
 /**
  * The one renewal reminder that applies today. A missed run (or a renewal added late) gets only the nearest
@@ -17,7 +17,7 @@ export type RenewalMark = 90 | 60 | 30 | 7 | 0 | 'overdue';
  */
 export function renewalMark(days: number): RenewalMark | null {
   if (days < 0) return 'overdue';
-  return ([0, 7, 30, 60, 90] as const).find((m) => days <= m) ?? null;
+  return ([0, 7, 15, 30, 60, 90] as const).find((m) => days <= m) ?? null;
 }
 
 /** The latest follow-up whose full number of days has passed since `since`. `marks` must be ascending. */

@@ -18,6 +18,7 @@ import { companyDetailsOpen } from '@/lib/catalog/order';
 import { nextClientAction } from '@/lib/catalog/checklist';
 import { COMPANY_STAGES, STAGE_LABEL, shownStatus, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
+import { RenewalPayments } from '@/components/portal/RenewalPayments';
 import {
   Buildings,
   FolderOpen,
@@ -301,6 +302,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <DocumentChecklist companyId={activeCompany.id} items={checklist} />
           </section>
         )}
+
+        {activeCompany && <RenewalPayments company={activeCompany} renewals={allRenewals} />}
 
         {/* Deadlines */}
         {allRenewals.length > 0 && (
