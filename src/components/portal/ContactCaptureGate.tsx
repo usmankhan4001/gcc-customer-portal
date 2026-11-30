@@ -167,22 +167,22 @@ export default function ContactCaptureGate({
   if (submitted) {
     return (
       <div
-        className={`bg-white rounded-xl shadow-sm border border-emerald-200 p-5 animate-in fade-in duration-300 ${className}`}
+        className={`card animate-in fade-in duration-300 ${className}`}
       >
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-full bg-[var(--green-lt)] text-[var(--green-dk)] flex items-center justify-center shrink-0">
             <CheckCircle className="w-6 h-6" />
           </div>
           <div className="flex-1">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-1">
-              <h3 className="text-sm font-bold text-gray-900">Report Saved Successfully</h3>
+              <h3 className="text-base font-bold text-[var(--text)]">Report Saved Successfully</h3>
               {savedLeadId && (
-                <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 w-fit">
+                <span className="badge badge-success w-fit font-mono">
                   Reference ID: #{savedLeadId.slice(0, 8)}
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-600 mb-3 leading-relaxed">
+            <p className="text-sm text-[var(--text-secondary)] mb-3 leading-relaxed">
               {user
                 ? 'Your calculation has been saved and linked to your GCCStartup account. Next steps and updates will be delivered to your registered email.'
                 : 'A confirmation and your detailed assessment summary has been recorded. Our formation advisors will follow up with tailored guidance.'}
@@ -190,16 +190,16 @@ export default function ContactCaptureGate({
             {user ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-700"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline"
               >
                 Go to Dashboard &rarr;
               </Link>
             ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-gray-100">
-                <span className="text-xs text-gray-500">Ready to initiate your company incorporation?</span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-[var(--border)]">
+                <span className="text-sm text-[var(--text-tertiary)]">Ready to initiate your company incorporation?</span>
                 <Link
                   href="/onboarding"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-700"
+                  className="inline-flex min-h-11 items-center gap-1 text-sm font-bold underline"
                 >
                   Start Onboarding &rarr;
                 </Link>
@@ -215,24 +215,24 @@ export default function ContactCaptureGate({
   if (!sessionLoading && user) {
     return (
       <div
-        className={`bg-white rounded-xl shadow-sm border border-primary/20 p-5 space-y-4 ${className}`}
+        className={`card space-y-4 ${className}`}
       >
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-[var(--blue-lt)] text-[var(--blue-dk)] flex items-center justify-center shrink-0">
             <UserCheck className="w-5 h-5" />
           </div>
           <div className="flex-1">
-            <h3 className="text-sm font-bold text-gray-900 mb-0.5">
+            <h3 className="text-base font-bold text-[var(--text)] mb-0.5">
               Save Report to Your Account
             </h3>
-            <p className="text-xs text-gray-500">
-              Logged in as <span className="font-semibold text-gray-700">{user.email}</span>. Click below to save this calculation to your account and receive email updates.
+            <p className="text-sm text-[var(--text-tertiary)]">
+              Logged in as <span className="font-semibold text-[var(--text)]">{user.email}</span>. Click below to save this calculation to your account and receive email updates.
             </p>
           </div>
         </div>
 
         {error && (
-          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
+          <div role="alert" className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
             {error}
           </div>
         )}
@@ -241,7 +241,7 @@ export default function ContactCaptureGate({
           type="button"
           onClick={handleAuthenticatedSubmit}
           disabled={submitting}
-          className="w-full bg-cta hover:bg-cta-600 disabled:opacity-60 text-cta-foreground text-xs font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+          className="btn btn-primary w-full"
         >
           {submitting ? (
             <CircleNotch className="w-4 h-4 animate-spin" />
@@ -257,24 +257,24 @@ export default function ContactCaptureGate({
   // Guest State (AC3, AC4: Capture card with contact inputs + mandatory consent checkbox)
   return (
     <div
-      className={`bg-white rounded-xl shadow-sm border border-gray-200 p-5 space-y-4 ${className}`}
+      className={`card space-y-4 ${className}`}
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-lg bg-cta/15 text-cta-700 flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-lg bg-[var(--orange-lt)] text-[var(--orange-text)] flex items-center justify-center shrink-0">
           <Sparkle className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-gray-900 mb-0.5">
+          <h3 className="text-base font-bold text-[var(--text)] mb-0.5">
             {title ?? 'Save & Email Your Report'}
           </h3>
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-[var(--text-tertiary)]">
             {subtitle ?? 'Get a comprehensive copy of this assessment with jurisdiction breakdowns and consultation options.'}
           </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
+        <div role="alert" className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm text-[var(--text)]">
           {error}
         </div>
       )}
@@ -282,7 +282,8 @@ export default function ContactCaptureGate({
       <form onSubmit={handleGuestSubmit} className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="relative">
-            <Envelope className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Envelope className="w-4 h-4 text-[var(--text-tertiary)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <label htmlFor="lead-capture-email" className="sr-only">Email address</label>
             <input
               type="email"
               id="lead-capture-email"
@@ -292,12 +293,13 @@ export default function ContactCaptureGate({
                 setEmail(e.target.value);
                 setError('');
               }}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors bg-white text-gray-900"
+              className="min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
             />
           </div>
 
           <div className="relative">
-            <ChatCircle className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <ChatCircle className="w-4 h-4 text-[var(--text-tertiary)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <label htmlFor="lead-capture-phone" className="sr-only">WhatsApp number</label>
             <input
               type="tel"
               id="lead-capture-phone"
@@ -307,13 +309,13 @@ export default function ContactCaptureGate({
                 setWhatsapp(e.target.value);
                 setError('');
               }}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors bg-white text-gray-900"
+              className="min-h-12 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-base text-[var(--text)] focus:outline-2 focus:outline-[var(--blue)]"
             />
           </div>
         </div>
 
         <div className="pt-1">
-          <label className="flex items-start gap-2.5 cursor-pointer bg-gray-50/80 p-2.5 rounded-lg border border-gray-100 hover:bg-gray-50 transition-colors">
+          <label className="flex min-h-11 items-start gap-2.5 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] p-3">
             <input
               type="checkbox"
               id="lead-consent-checkbox"
@@ -322,10 +324,10 @@ export default function ContactCaptureGate({
                 setConsent(e.target.checked);
                 setError('');
               }}
-              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 shrink-0"
+              className="mt-0.5 h-5 w-5 shrink-0"
               required
             />
-            <span className="text-[11px] text-gray-600 leading-tight select-none">
+            <span className="text-sm leading-snug text-[var(--text-secondary)]">
               {CONSENT_TEXT}
             </span>
           </label>
@@ -334,7 +336,7 @@ export default function ContactCaptureGate({
         <button
           type="submit"
           disabled={submitting || !consent || (!email.trim() && !whatsapp.trim())}
-          className="w-full bg-cta hover:bg-cta-600 disabled:opacity-50 disabled:cursor-not-allowed text-cta-foreground text-xs font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+          className="btn btn-primary w-full"
         >
           {submitting ? (
             <CircleNotch className="w-4 h-4 animate-spin" />

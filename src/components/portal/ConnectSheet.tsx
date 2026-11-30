@@ -39,24 +39,24 @@ export default function ConnectSheet({ open, onOpenChange }: ConnectSheetProps) 
 
         <div className="flex justify-center items-center gap-6 pb-8">
           <a href={SUPPORT_EMAIL} className="flex flex-col items-center gap-2 group">
-            <div className="w-14 h-14 rounded-full border border-gray-200 flex items-center justify-center text-gray-700 group-hover:bg-gray-50 transition-colors">
+            <div className="w-14 h-14 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text)] group-hover:bg-[var(--surface-hover)] transition-colors">
               <Envelope size={22} weight="duotone" />
             </div>
-            <span className="text-xs font-semibold text-gray-600">Email</span>
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">Email</span>
           </a>
 
           <a href={SUPPORT_PHONE} className="flex flex-col items-center gap-2 group">
-            <div className="w-14 h-14 rounded-full border border-primary-200 flex items-center justify-center text-primary group-hover:bg-primary-50 transition-colors">
+            <div className="w-14 h-14 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--blue-dk)] group-hover:bg-[var(--blue-lt)] transition-colors">
               <Phone size={22} weight="duotone" />
             </div>
-            <span className="text-xs font-semibold text-gray-600">Call</span>
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">Call</span>
           </a>
 
           <a href={SUPPORT_WHATSAPP} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 group">
-            <div className="w-14 h-14 rounded-full border border-green-200 flex items-center justify-center text-green-600 group-hover:bg-green-50 transition-colors">
+            <div className="w-14 h-14 rounded-full border border-[var(--green-border)] flex items-center justify-center text-[var(--green-dk)] group-hover:bg-[var(--green-lt)] transition-colors">
               <WhatsappLogo size={22} weight="duotone" />
             </div>
-            <span className="text-xs font-semibold text-gray-600">WhatsApp</span>
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">WhatsApp</span>
           </a>
         </div>
       </SheetContent>

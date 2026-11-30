@@ -37,7 +37,7 @@ function statusBadge(status: DocumentBadgeStatus) {
   return <span className={`badge ${b.cls}`}>{b.label}</span>;
 }
 
-// Same request as DownloadButton, restyled as a 44px icon button.
+// Signed-URL download as a 44px icon button.
 export function DownloadAction({ documentId, name }: { documentId: string; name: string }) {
   const [loading, setLoading] = useState(false);
 

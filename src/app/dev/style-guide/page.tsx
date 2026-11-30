@@ -274,7 +274,7 @@ export default function StyleGuidePage() {
 
         <Section
           title="Requires live session/DB data"
-          description="QA'd in-context on their real pages instead of mocked here: NotificationList (/notifications), VaultUploader/DownloadButton/ShareButton (/vault), PDFDownloadPanel (tool result pages), PushNotificationToggle (/profile)."
+          description="QA'd in-context on their real pages instead of mocked here: NotificationList (/notifications), VaultUploader/ShareButton (/vault), PDFDownloadPanel (tool result pages), PushNotificationToggle (/profile)."
         >
           <div />
         </Section>
