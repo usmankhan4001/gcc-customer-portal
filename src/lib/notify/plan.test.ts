@@ -25,7 +25,9 @@ describe('renewalMark boundaries', () => {
     [60, 60],
     [31, 60],
     [30, 30],
-    [8, 30],
+    [16, 30],
+    [15, 15],
+    [8, 15],
     [7, 7],
     [1, 7],
     [0, 0],
@@ -55,7 +57,7 @@ describe('renewalMessage', () => {
       const m = renewalMessage(r, company, new Date(t));
       if (m) keys.add(m.dedupeKey);
     }
-    expect([...keys]).toEqual([90, 60, 30, 7, 0, 'overdue'].map((m) => `renewal:r1:2027-03-01:${m}`));
+    expect([...keys]).toEqual([90, 60, 30, 15, 7, 0, 'overdue'].map((m) => `renewal:r1:2027-03-01:${m}`));
   });
 
   it('says the real number of days, goes to all three channels and links to the renewal', () => {
