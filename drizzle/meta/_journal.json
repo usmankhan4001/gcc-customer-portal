@@ -99,6 +99,13 @@
       "when": 1796058805045,
       "tag": "0013_red_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796059920820,
+      "tag": "0014_colossal_the_executioner",
+      "breakpoints": true
     }
   ]
 }
