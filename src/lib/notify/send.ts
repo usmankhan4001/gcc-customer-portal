@@ -59,8 +59,8 @@ export async function deliverClientMessage({ notificationId, userId, message: m 
       ]);
       update.whatsapp_status = r.success ? 'sent' : 'failed';
     }
-    // Push reaches every device the client opted in. Payment notices are already pushed by the Stripe webhook.
-    if (m.category !== 'payment') {
+    // Push reaches every device the client opted in. The Stripe webhook pushes "payment received" itself.
+    if (m.category !== 'payment' || m.type !== 'success') {
       const push = await sendPushToUser(userId, { title: m.title, body: m.message, url: m.link, tag: m.dedupeKey });
       if (push.sent || push.failed) update.push_status = push.sent ? 'sent' : 'failed';
     }

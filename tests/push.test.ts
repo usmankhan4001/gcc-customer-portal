@@ -127,18 +127,17 @@ describe('sendPushToUser', () => {
 });
 
 describe('client messages', () => {
-  const message = (category: 'payment' | 'milestone') =>
-    ({ title: 't', message: 'm', type: 'info', category, link: '/dashboard', dedupeKey: category, channels: [] }) as never;
+  const message = (category: 'payment' | 'milestone', type: 'info' | 'success') =>
+    ({ title: 't', message: 'm', type, category, link: '/dashboard', dedupeKey: `${category}-${type}`, channels: [] }) as never;
 
-  it('are pushed and the result recorded; payment notices are left to the payment webhook', async () => {
+  it('are pushed and the result recorded; "payment received" is left to the payment webhook', async () => {
     configure();
     const user = userWithDevices();
-    for (const category of ['milestone', 'payment'] as const) {
-      const pending = (await queueClientMessage(mem.current.db as never, user.id, message(category)))!;
-      await deliverClientMessage(pending);
+    for (const m of [message('milestone', 'info'), message('payment', 'success'), message('payment', 'info')]) {
+      await deliverClientMessage((await queueClientMessage(mem.current.db as never, user.id, m))!);
     }
-    expect(webSend).toHaveBeenCalledTimes(1);
-    expect(mem.current.rows(notifications).map((n) => n.push_status)).toEqual(['sent', 'not_sent']);
+    expect(webSend).toHaveBeenCalledTimes(2); // the middle one is skipped; a refund notice is not
+    expect(mem.current.rows(notifications).map((n) => n.push_status)).toEqual(['sent', 'not_sent', 'sent']);
   });
 });
 
