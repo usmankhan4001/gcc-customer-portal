@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Banknote, Clock, FileCheck2, PenLine, RefreshCcw, UserRound, Hourglass } from 'lucide-react';
+import { ArrowRight, Banknote, Clock, FileCheck2, MailWarning, PenLine, RefreshCcw, UserRound, Hourglass } from 'lucide-react';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { RestrictedOrders } from '@/components/admin/RestrictedOrders';
 import { requireStaffPage } from '@/lib/staff/session';
@@ -59,6 +59,7 @@ export default async function DashboardPage() {
     { label: 'Signatures pending', n: counts.signaturesPending, href: '/admin/companies?stage=signatures_pending', icon: PenLine },
     { label: 'Bank KYC pending', n: counts.bankKycPending, href: '/admin/companies?bank=provider_kyc_required', icon: Banknote },
     { label: 'Renewals due in 30 days', n: counts.renewalsDue30, href: '/admin/renewals?days=30', icon: RefreshCcw },
+    { label: 'Messages failed', n: counts.messagesFailed, href: '/admin/messages/failed', icon: MailWarning },
   ];
 
   const stageCount = new Map((overview?.byStage ?? []).map((s) => [s.stage, s.n]));

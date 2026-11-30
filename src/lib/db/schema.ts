@@ -136,6 +136,9 @@ export const companies = pgTable('companies', {
   filing_reference: text('filing_reference'),
   next_action: text('next_action'),
   next_due_at: timestamp('next_due_at'),
+  // Staff's estimate of when the registration completes; shown to the client as an estimate.
+  estimated_completion_at: timestamp('estimated_completion_at'),
+  estimate_updated_at: timestamp('estimate_updated_at'),
   created_at: timestamp('created_at').defaultNow().notNull(),
   updated_at: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -664,6 +667,24 @@ export const tasks = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// client_notes: internal staff-only notes on a client record. Never read by any client-facing page or API.
+// ---------------------------------------------------------------------------
+
+export const clientNotes = pgTable(
+  'client_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    user_id: uuid('user_id').references(() => users.id).notNull(), // the client
+    company_id: uuid('company_id').references(() => companies.id), // null = about the client as a whole
+    author_id: uuid('author_id').references(() => users.id).notNull(),
+    author_name: text('author_name'),
+    body: text('body').notNull(),
+    created_at: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('client_notes_user_idx').on(t.user_id, t.created_at)],
+);
+
+// ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
 
@@ -739,3 +760,4 @@ export type Event = typeof events.$inferSelect;
 export type InsertEvent = typeof events.$inferInsert;
 export type UserConsent = typeof userConsents.$inferSelect;
 export type InsertUserConsent = typeof userConsents.$inferInsert;
+export type Task = typeof tasks.$inferSelect;
