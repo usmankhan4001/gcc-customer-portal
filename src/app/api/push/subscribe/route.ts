@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { pushSubscriptions } from '@/lib/db/schema';
+import { recordSignal } from '@/lib/signals';
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -13,8 +14,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { endpoint, keys } = await request.json();
-  if (!endpoint || !keys?.p256dh || !keys?.auth) {
+  const { endpoint, keys } = (await request.json().catch(() => null)) ?? {};
+  // The server later posts to this address, so only an https address with a public-looking host name is stored.
+  const url = typeof endpoint === 'string' && endpoint.length <= 2048 && URL.canParse(endpoint) ? new URL(endpoint) : null;
+  const publicHost = url?.protocol === 'https:' && /\.[a-z][a-z0-9-]*\.?$/i.test(url.hostname);
+  if (!publicHost || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string' || !keys.p256dh || !keys.auth) {
     return NextResponse.json({ error: 'Invalid subscription payload' }, { status: 400 });
   }
 
@@ -36,6 +40,7 @@ export async function POST(request: Request) {
       p256dh_key: keys.p256dh,
       auth_key: keys.auth,
     });
+    await recordSignal('push.opted_in', session.userId, 'web');
   }
 
   return NextResponse.json({ success: true });

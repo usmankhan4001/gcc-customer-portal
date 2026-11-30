@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { User, Bell, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import AlertPreferences from '@/components/portal/AlertPreferences';
 import AppDevices from '@/components/portal/AppDevices';
 import BannerHeader from '@/components/portal/BannerHeader';
 import LogoutButton from '@/components/portal/LogoutButton';
@@ -78,6 +79,8 @@ export default async function Profile() {
           </span>
           <PushNotificationToggle />
         </div>
+
+        {user && <AlertPreferences email={user.email_alerts_enabled} whatsapp={user.whatsapp_alerts_enabled} />}
 
         <button type="button" className="card" style={rowStyle}>
           <ShieldCheck size={20} weight="duotone" style={iconStyle} />

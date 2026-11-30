@@ -56,7 +56,7 @@ const sendWhatsAppMessage = vi.fn();
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: (...a: unknown[]) => sendWhatsAppMessage(...a) }));
 const sendUpdateEmail = vi.fn().mockResolvedValue(true);
 vi.mock('@/lib/email', () => ({ sendUpdateEmail: (...a: unknown[]) => sendUpdateEmail(...a) }));
-vi.mock('@/lib/push', () => ({ sendPushToUser: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@/lib/push', () => ({ sendPushToUser: vi.fn().mockResolvedValue({ sent: 0, failed: 0 }) }));
 vi.mock('@/lib/posthog-server', () => ({ captureServerEvent: vi.fn() }));
 
 const dialect = new PgDialect();

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { notifications, users } from '@/lib/db/schema';
 import { sendUpdateEmail } from '@/lib/email';
+import { sendPushToUser } from '@/lib/push';
 import { sendWhatsAppMessage } from '@/lib/whatsapp';
 import type { ClientMessage } from './events';
 
@@ -34,17 +35,18 @@ export async function queueClientMessage(exec: Exec, userId: string, m: ClientMe
 export interface DeliveryResult {
   email_status?: 'sent' | 'failed';
   whatsapp_status?: 'sent' | 'failed';
+  push_status?: 'sent' | 'failed';
 }
 
 /**
- * Step 2, after the commit: email and WhatsApp. Failures are recorded on the row and never thrown, because
+ * Step 2, after the commit: email, WhatsApp and push. Failures are recorded on the row and never thrown, because
  * the change itself already happened. Payment notices are sent whatever the client's preferences say.
  */
 export async function deliverClientMessage({ notificationId, userId, message: m }: PendingDelivery): Promise<DeliveryResult> {
   const update: DeliveryResult = {};
   try {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    if (!user) return update;
+    if (!user || user.deleted_at) return update;
     const mandatory = m.category === 'payment';
 
     if (m.channels.includes('email') && user.email && (mandatory || user.email_alerts_enabled)) {
@@ -56,6 +58,11 @@ export async function deliverClientMessage({ notificationId, userId, message: m 
         { type: 'text', text: m.message },
       ]);
       update.whatsapp_status = r.success ? 'sent' : 'failed';
+    }
+    // Push reaches every device the client opted in. Payment notices are already pushed by the Stripe webhook.
+    if (m.category !== 'payment') {
+      const push = await sendPushToUser(userId, { title: m.title, body: m.message, url: m.link, tag: m.dedupeKey });
+      if (push.sent || push.failed) update.push_status = push.sent ? 'sent' : 'failed';
     }
     if (Object.keys(update).length) await db.update(notifications).set(update).where(eq(notifications.id, notificationId));
   } catch (error) {
