@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { accessFor, canOnClient, toStaffRole } from '@/lib/staff/roles';
 import {
   COMPANY_STAGES,
+  shownStatus,
   validateBankMove,
   validateHold,
   validateStageMove,
@@ -9,6 +10,21 @@ import {
   type StageFacts,
   type StageInput,
 } from '@/lib/staff/stages';
+
+describe('shownStatus', () => {
+  it('follows the stage once the company is registered or the case is closed', () => {
+    expect(shownStatus({ status: 'onboarding', stage: 'filed_with_registry' })).toBe('onboarding');
+    expect(shownStatus({ status: 'onboarding', stage: 'incorporated' })).toBe('active');
+    expect(shownStatus({ status: 'onboarding', stage: 'documents_delivered' })).toBe('active');
+    expect(shownStatus({ status: 'onboarding', stage: 'cancelled' })).toBe('cancelled');
+  });
+
+  it('keeps what only the status field records', () => {
+    expect(shownStatus({ status: 'suspended', stage: 'documents_delivered' })).toBe('suspended');
+    expect(shownStatus({ status: 'renewal_due', stage: 'incorporated' })).toBe('renewal_due');
+    expect(shownStatus({ status: 'active', stage: 'order_confirmed' })).toBe('active');
+  });
+});
 
 const VA = 'va-1';
 const noFacts: StageFacts = { uploadedDocuments: 0, certificateUploaded: false, deliverablesUploaded: false };

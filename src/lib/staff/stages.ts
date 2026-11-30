@@ -20,6 +20,17 @@ export type CompanyStage = (typeof COMPANY_STAGES)[number];
 export type SpecialStage = 'cancelled' | 'refunded';
 export type AnyStage = CompanyStage | SpecialStage;
 
+/**
+ * The company status a client is shown. `stage` records progress and the older `status` field does not follow it
+ * after payment, so `status` wins only for suspended, renewal due and archived.
+ */
+export function shownStatus(company: { status: string; stage: string }): string {
+  if (['suspended', 'renewal_due', 'archived'].includes(company.status)) return company.status;
+  if (company.stage === 'cancelled' || company.stage === 'refunded') return company.stage;
+  if (company.stage === 'incorporated' || company.stage === 'documents_delivered') return 'active';
+  return company.status;
+}
+
 export const STAGE_LABEL: Record<AnyStage, string> = {
   order_confirmed: 'Order confirmed',
   documents_under_review: 'Documents under review',

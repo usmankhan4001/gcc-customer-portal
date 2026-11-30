@@ -15,7 +15,7 @@ Organizes client and corporate legal documents into structured corporate kit fol
 
 ## Behavior and rules
 - Four canonical corporate folders: `incorporation_kit` (trade license, certificate of incorporation, MOA/AOA, share certs, good standing), `tax_records` (TRN/TIN, VAT, corporate tax filings, bank confirmations), `kyc_identification` (passport copies, proof of address, UBO declarations), and `compliance_filings` (annual returns, ESR filings, audited financials).
-- Status badges: `'verified'` (valid active document), `'pending_review'` (superseded, archived, or pending staff review), `'expired'` (expiry date in the past relative to current timestamp), and `'missing_essential'` (flagged missing requirement).
+- Status badges: `'verified'` (a client upload staff accepted, or a finished document staff added), `'rejected'` (a client upload staff rejected), `'pending_review'` (a client upload not yet accepted, or superseded or archived), `'expired'` (expiry date in the past relative to current timestamp), and `'missing_essential'` (flagged missing requirement).
 - Essential document requirements are enforced per jurisdiction (e.g. Trade License, MOA/AOA, and Share Certificate for UAE; CI, BRC, Articles, and Register of Directors for HK). Missing essential items produce a visible banner in the client portal.
 - Zero raw R2 storage URLs are ever leaked; downloads generate short-lived presigned download URLs (1 hour).
 

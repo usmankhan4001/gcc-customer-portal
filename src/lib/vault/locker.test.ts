@@ -185,6 +185,17 @@ describe('Document Locker v1 (Spec 017 / F1.7)', () => {
       ).toBe('pending_review');
     });
 
+    it('does not call a client upload verified until staff accept it', () => {
+      const badge = (kind: string, review_status: string) =>
+        getDocumentBadgeStatus({ id: '1', file_name: 'doc.pdf', status: 'active', kind, review_status }, fixedNow);
+      expect(badge('client_upload', 'uploaded')).toBe('pending_review');
+      expect(badge('client_upload', 'under_review')).toBe('pending_review');
+      expect(badge('client_upload', 'rejected')).toBe('rejected');
+      expect(badge('client_upload', 'accepted')).toBe('verified');
+      // Finished documents are put in the vault by staff and need no review.
+      expect(badge('deliverable', 'uploaded')).toBe('verified');
+    });
+
     it('honors explicitly specified badge_status', () => {
       const doc: DocumentItem = {
         id: '1',

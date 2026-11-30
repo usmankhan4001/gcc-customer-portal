@@ -16,7 +16,7 @@ import DocumentChecklist from '@/components/portal/DocumentChecklist';
 import CompanyDetailsTask from '@/components/portal/CompanyDetailsTask';
 import { companyDetailsOpen } from '@/lib/catalog/order';
 import { nextClientAction } from '@/lib/catalog/checklist';
-import { COMPANY_STAGES, STAGE_LABEL, type CompanyStage } from '@/lib/staff/stages';
+import { COMPANY_STAGES, STAGE_LABEL, shownStatus, type CompanyStage } from '@/lib/staff/stages';
 import { buildPayNowUrl } from '@/lib/dashboard/pay-now';
 import {
   Buildings,
@@ -42,15 +42,18 @@ const QUICK_SERVICES = [
 
 function healthStatus(company: typeof companies.$inferSelect | undefined): { label: string; badge: string } {
   if (!company) return { label: 'No company', badge: 'badge-neutral' };
+  const shown = shownStatus(company);
+  if (shown === 'cancelled') return { label: 'Cancelled', badge: 'badge-neutral' };
+  if (shown === 'refunded') return { label: 'Refunded', badge: 'badge-neutral' };
   const expiry = company.license_expiry_date;
   if (expiry) {
     const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     if (daysLeft < 0) return { label: 'Renewal overdue', badge: 'badge-danger' };
     if (daysLeft < 30) return { label: 'Renewal due soon', badge: 'badge-accent' };
   }
-  if (company.status === 'active') return { label: 'Active', badge: 'badge-success' };
-  if (company.status === 'renewal_due') return { label: 'Renewal due', badge: 'badge-accent' };
-  if (company.status === 'suspended') return { label: 'Suspended', badge: 'badge-danger' };
+  if (shown === 'active') return { label: 'Active', badge: 'badge-success' };
+  if (shown === 'renewal_due') return { label: 'Renewal due', badge: 'badge-accent' };
+  if (shown === 'suspended') return { label: 'Suspended', badge: 'badge-danger' };
   return { label: 'In progress', badge: 'badge-info' };
 }
 

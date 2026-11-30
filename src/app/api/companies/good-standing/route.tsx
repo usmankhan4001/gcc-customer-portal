@@ -6,6 +6,7 @@ import { companies, users } from '@/lib/db/schema';
 import { randomBytes } from 'crypto';
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from '@react-pdf/renderer';
 import { uploadBuffer } from '@/lib/r2';
+import { shownStatus } from '@/lib/staff/stages';
 
 const styles = StyleSheet.create({
   page: { padding: 40, fontSize: 11, fontFamily: 'Helvetica', color: '#1A1D26' },
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
       companyName={company.company_name}
       jurisdiction={company.jurisdiction.replace('-', ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
       tier={company.tier.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-      status={company.status}
+      status={shownStatus(company)}
       incorporationDate={company.incorporation_date?.toLocaleDateString() ?? 'In Progress'}
       tradeLicenseNumber={company.trade_license_number}
       expiryDate={company.license_expiry_date?.toLocaleDateString() ?? '—'}

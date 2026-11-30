@@ -15,6 +15,7 @@ export type CorporateFolderCategory =
 export type DocumentBadgeStatus =
   | 'verified'
   | 'pending_review'
+  | 'rejected'
   | 'expired'
   | 'missing_essential';
 
@@ -24,6 +25,8 @@ export interface DocumentItem {
   category?: string | null;
   document_type?: string | null;
   status?: string | null;
+  kind?: string | null;
+  review_status?: string | null;
   badge_status?: DocumentBadgeStatus;
   expiry_date?: Date | string | null;
   created_at?: Date | string | null;
@@ -288,7 +291,7 @@ export function resolveDocumentCategory(doc: DocumentItem): CorporateFolderCateg
 
 /**
  * Calculates badge status for a document.
- * Returns 'expired', 'pending_review', 'verified', or 'missing_essential'.
+ * Returns 'expired', 'rejected', 'pending_review', 'verified', or 'missing_essential'.
  */
 export function getDocumentBadgeStatus(
   doc: DocumentItem,
@@ -304,6 +307,11 @@ export function getDocumentBadgeStatus(
     if (!isNaN(exp.getTime()) && exp.getTime() < referenceDate.getTime()) {
       return 'expired';
     }
+  }
+
+  // What a client sends in is not verified until staff accept it.
+  if (doc.kind === 'client_upload' && doc.review_status !== 'accepted') {
+    return doc.review_status === 'rejected' ? 'rejected' : 'pending_review';
   }
 
   const status = (doc.status || '').toLowerCase().trim();

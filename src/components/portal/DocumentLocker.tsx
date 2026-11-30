@@ -7,6 +7,7 @@ import {
   categorizeDocuments,
   checkEssentialDocuments,
   formatFileSize,
+  getDocumentBadgeStatus,
   getDocumentCategoryLabel,
   sortDocumentsByDate,
   CORPORATE_FOLDERS,
@@ -26,6 +27,7 @@ type TabType = 'all' | CorporateFolderCategory;
 const BADGES: Record<string, { cls: string; label: string }> = {
   verified: { cls: 'badge-success', label: 'Verified' },
   pending_review: { cls: 'badge-accent', label: 'Pending review' },
+  rejected: { cls: 'badge-danger', label: 'Rejected' },
   expired: { cls: 'badge-danger', label: 'Expired' },
   missing_essential: { cls: 'badge-danger', label: 'Missing essential' },
 };
@@ -213,7 +215,7 @@ export default function DocumentLocker({
                         </div>
                       </td>
                       <td className="hide-phone">{categoryLabel}</td>
-                      <td>{statusBadge(doc.badge_status || 'verified')}</td>
+                      <td>{statusBadge(getDocumentBadgeStatus(doc))}</td>
                       <td className="hide-phone">{formatFileSize(doc.file_size_bytes)}</td>
                       <td className="hide-phone">
                         {doc.created_at
