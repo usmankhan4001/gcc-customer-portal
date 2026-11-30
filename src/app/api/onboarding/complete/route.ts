@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { desc, eq, or } from 'drizzle-orm';
@@ -8,13 +9,11 @@ import { classifyPersona, bandFromAnnualProfit, type PersonaSignals } from '@/li
 import { captureServerEvent, identifyServer } from '@/lib/posthog-server';
 import { sendWelcomeEmail } from '@/lib/email';
 import { isStaff } from '@/lib/staff/roles';
+import { logSystemEvent } from '@/lib/events';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { BUDGET_BANDS, GOALS, TIMELINES, oneOf, profileError } from '@/lib/onboarding/wizard';
 
-const BUDGET_MIDPOINTS: Record<string, number> = {
-  under_50k: 25000,
-  '50k_150k': 100000,
-  '150k_500k': 300000,
-  over_500k: 750000,
-};
+const TAKEN = 'An account with these details already exists. Please sign in instead.';
 
 export async function POST(request: Request) {
   try {
@@ -31,11 +30,17 @@ export async function POST(request: Request) {
       phone,
     } = body;
 
-    if (!fullName || !email) {
+    if (typeof fullName !== 'string' || typeof email !== 'string' || !fullName.trim() || !email.trim()) {
       return NextResponse.json(
         { error: 'Full legal name and email address are required.' },
         { status: 400 }
       );
+    }
+    const invalid = profileError({ fullName, email });
+    if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+    // A short password used to be dropped silently, leaving an account nobody could sign in to with it.
+    if (password && (typeof password !== 'string' || password.length < 6)) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters long.' }, { status: 400 });
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
@@ -47,10 +52,7 @@ export async function POST(request: Request) {
     let existingSession = existingToken ? await verifyToken(existingToken) : null;
 
     // Hash password if provided
-    let passwordHash: string | undefined = undefined;
-    if (password && typeof password === 'string' && password.length >= 6) {
-      passwordHash = hashPassword(password);
-    }
+    const passwordHash: string | undefined = password ? hashPassword(password) : undefined;
 
     let user: any = null;
 
@@ -75,10 +77,10 @@ export async function POST(request: Request) {
         .where(or(...matchQueries))
         .limit(1);
       if (foundUser) {
-        return NextResponse.json(
-          { error: 'An account with these details already exists. Please sign in instead.' },
-          { status: 409 }
-        );
+        return NextResponse.json({ error: TAKEN }, { status: 409 });
+      }
+      if (!rateLimit(`onboarding:${clientIp(request)}`, 20, 60 * 60 * 1000)) {
+        return NextResponse.json({ error: 'Too many sign-ups from this connection. Please try again later.' }, { status: 429 });
       }
     }
 
@@ -111,7 +113,7 @@ export async function POST(request: Request) {
       const [created] = await db
         .insert(users)
         .values({
-          whatsapp_number: cleanPhone || `temp_${Date.now()}`,
+          whatsapp_number: cleanPhone || `temp_${randomUUID()}`,
           email: cleanEmail,
           full_name: fullName,
           country_of_residence: countryOfResidence || 'UAE',
@@ -141,49 +143,80 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 7, // 7 days
     });
 
-    // Dedup persona signals
-    const matchConditions = [];
-    if (user.email) matchConditions.push(eq(leads.email, user.email));
-    if (user.whatsapp_number && !user.whatsapp_number.startsWith('temp_')) {
-      matchConditions.push(eq(leads.whatsapp_number, user.whatsapp_number));
-    }
+    // The account and cookie exist from here on, so a failed note about them must not report "registration failed".
+    let classification: ReturnType<typeof classifyPersona> | undefined;
+    try {
+      // Dedup persona signals
+      const matchConditions = [];
+      if (user.email) matchConditions.push(eq(leads.email, user.email));
+      if (user.whatsapp_number && !user.whatsapp_number.startsWith('temp_')) {
+        matchConditions.push(eq(leads.whatsapp_number, user.whatsapp_number));
+      }
 
-    let existingLead = null;
-    if (matchConditions.length > 0) {
-      const [foundLead] = await db
-        .select()
-        .from(leads)
-        .where(or(...matchConditions))
-        .orderBy(desc(leads.created_at))
-        .limit(1);
-      existingLead = foundLead;
-    }
+      let existingLead = null;
+      if (matchConditions.length > 0) {
+        const [foundLead] = await db
+          .select()
+          .from(leads)
+          .where(or(...matchConditions))
+          .orderBy(desc(leads.created_at))
+          .limit(1);
+        existingLead = foundLead;
+      }
 
-    const signals: PersonaSignals = {
-      revenueBand: budgetBand ? bandFromAnnualProfit(BUDGET_MIDPOINTS[budgetBand]) : undefined,
-      wantsRelocation: !!wantsRelocation,
-      primaryInterestJurisdiction: existingLead?.primary_interest_jurisdiction ?? undefined,
-    };
+      const band = BUDGET_BANDS.find((b) => b.value === budgetBand);
+      const signals: PersonaSignals = {
+        revenueBand: band ? bandFromAnnualProfit(band.midpoint) : undefined,
+        wantsRelocation: !!wantsRelocation,
+        primaryInterestJurisdiction: existingLead?.primary_interest_jurisdiction ?? undefined,
+      };
 
-    const classification = classifyPersona(signals, {
-      persona_tag: existingLead?.persona_tag ?? undefined,
-      estimated_revenue_band: existingLead?.estimated_revenue_band ?? undefined,
-      industry_risk_tier: existingLead?.industry_risk_tier ?? undefined,
-      primary_interest_jurisdiction: existingLead?.primary_interest_jurisdiction ?? undefined,
-    });
+      classification = classifyPersona(signals, {
+        persona_tag: existingLead?.persona_tag ?? undefined,
+        estimated_revenue_band: existingLead?.estimated_revenue_band ?? undefined,
+        industry_risk_tier: existingLead?.industry_risk_tier ?? undefined,
+        primary_interest_jurisdiction: existingLead?.primary_interest_jurisdiction ?? undefined,
+      });
 
-    if (existingLead && !existingLead.converted_user_id) {
-      await db.update(leads).set({ converted_user_id: user.id }).where(eq(leads.id, existingLead.id));
+      // A lead already linked to an account is left alone.
+      if (existingLead && !existingLead.converted_user_id) {
+        await db
+          .update(leads)
+          .set({
+            converted_user_id: user.id,
+            persona_tag: classification.persona_tag,
+            funnel_track: classification.funnel_track,
+            ...(signals.revenueBand ? { estimated_revenue_band: signals.revenueBand } : {}),
+          })
+          .where(eq(leads.id, existingLead.id));
+      }
+
+      // The answers themselves, for staff and lead scoring.
+      await logSystemEvent({
+        eventType: 'lead.onboarding_completed',
+        userId: user.id,
+        leadId: existingLead?.id,
+        payload: {
+          goal: oneOf(GOALS, goal) ?? null,
+          timeline: oneOf(TIMELINES.map((t) => t.value), timeline) ?? null,
+          budgetBand: band?.value ?? null,
+          wantsRelocation: !!wantsRelocation,
+          personaTag: classification.persona_tag,
+          funnelTrack: classification.funnel_track,
+        },
+      });
+    } catch (error) {
+      console.error('[api/onboarding/complete] Could not record onboarding answers:', error);
     }
 
     identifyServer(user.id, {
       email: user.email,
       whatsapp_number: user.whatsapp_number,
       country_of_residence: countryOfResidence || user.country_of_residence,
-      persona_tag: classification.persona_tag,
-      funnel_track: classification.funnel_track,
+      persona_tag: classification?.persona_tag,
+      funnel_track: classification?.funnel_track,
     });
-    captureServerEvent(user.id, 'registration_completed', { funnel_track: classification.funnel_track });
+    captureServerEvent(user.id, 'registration_completed', { funnel_track: classification?.funnel_track });
 
     if (user.email) {
       sendWelcomeEmail(user.email, user.full_name || 'Valued Client', 'GCC Startup').catch((err) => {
@@ -199,10 +232,13 @@ export async function POST(request: Request) {
         email: user.email,
         whatsappNumber: user.whatsapp_number,
       },
-      funnel_track: classification.funnel_track,
-      persona_tag: classification.persona_tag,
+      funnel_track: classification?.funnel_track,
+      persona_tag: classification?.persona_tag,
     });
   } catch (error) {
+    // A signed-in client changing to an email or number another account holds (Postgres unique violation).
+    const pg = error as { code?: string; cause?: { code?: string } };
+    if ((pg.code ?? pg.cause?.code) === '23505') return NextResponse.json({ error: TAKEN }, { status: 409 });
     console.error('[api/onboarding/complete] Error:', error);
     return NextResponse.json({ error: 'Failed to complete registration.' }, { status: 500 });
   }

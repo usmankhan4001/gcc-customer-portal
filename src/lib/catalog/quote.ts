@@ -110,3 +110,24 @@ export function formatTimeline(min: number | null, max: number | null): string |
   const one = max ?? min;
   return one ? `about ${one} days` : null;
 }
+
+/** The note under a timeline. Staff write either a sentence or just the thing it depends on ("how fast you sign"). */
+export function formatTimelineNote(note: string | null): string | null {
+  const text = note?.trim().replace(/\.+$/, '');
+  if (!text) return null;
+  return /^[a-z]/.test(text) && !/^depend(s|ing) on /.test(text) ? `Depends on ${text}.` : `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
+/** Lowest price and overall day range of the packages a client can order. Null where the catalog has nothing. */
+export function catalogHeadline(
+  packages: (Pick<PackageRow, 'active' | 'price_cents' | 'currency'> & { timeline_min_days: number | null; timeline_max_days: number | null })[],
+) {
+  const offered = packages.filter((p) => p.active && p.price_cents !== null);
+  // Amounts in different currencies cannot be compared: only the first currency listed is used.
+  const prices = offered.filter((p) => p.currency === offered[0].currency).map((p) => p.price_cents!);
+  const days = offered.flatMap((p) => [p.timeline_min_days, p.timeline_max_days]).filter((d): d is number => !!d);
+  return {
+    from: prices.length ? formatMoney(Math.min(...prices), offered[0].currency) : null,
+    timeline: days.length ? formatTimeline(Math.min(...days), Math.max(...days)) : null,
+  };
+}

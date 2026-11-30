@@ -28,7 +28,8 @@ export default function CountrySelect({
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
         required={required}
-        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-900"
+        // Colour, height and focus come from the global select style.
+        className="w-full"
       >
         {!value && <option value="">Select a country</option>}
         {COUNTRIES.map((country) => (

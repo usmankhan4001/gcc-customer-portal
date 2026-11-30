@@ -1,438 +1,250 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { safeRedirectPath } from '@/lib/safe-redirect';
-import {
-  User,
-  EnvelopeSimple,
-  LockKey,
-  ShieldCheck,
-  TrendUp,
-  Buildings,
-  EyeSlash,
-  Compass,
-  ArrowRight,
-  ArrowLeft,
-  CircleNotch,
-  CheckCircle,
-  Bank,
-} from '@phosphor-icons/react';
+import { ArrowRight, ArrowLeft, CircleNotch } from '@phosphor-icons/react';
 import PhoneInputWithCountry from '@/components/ui/PhoneInputWithCountry';
 import CountrySelect from '@/components/ui/CountrySelect';
+import {
+  BUDGET_BANDS,
+  DRAFT_KEY,
+  EMPTY_DRAFT,
+  TIMELINES,
+  TOTAL_STEPS,
+  profileError,
+  readDraft,
+  writeDraft,
+  type OnboardingDraft,
+} from '@/lib/onboarding/wizard';
 
 const OBJECTIVES = [
-  { value: 'company_registration', label: 'Register a New Company', desc: 'Full formation in UAE, Hong Kong, Singapore, Bahrain & more', icon: Buildings },
-  { value: 'tax_optimization', label: 'Tax Optimization / Relocation', desc: 'Legal tax planning and genuine physical relocation', icon: TrendUp },
-  { value: 'banking_access', label: 'Open a Bank Account', desc: 'Applications for corporate and multi-currency accounts. The bank decides', icon: Bank },
-  { value: 'bookkeeping', label: 'Bookkeeping & Tax Accounting', desc: 'I already have a company and need ongoing compliance support', icon: ShieldCheck },
-  { value: 'privacy', label: 'Asset Protection & Privacy', desc: 'Holding structures and nominee directors. Banks and authorities still see you as the owner', icon: EyeSlash },
-  { value: 'exploring', label: 'Just Exploring Options', desc: 'Evaluating the best jurisdiction for my business model', icon: Compass },
+  { value: 'company_registration', label: 'Register a New Company', desc: 'Full formation in UAE, Hong Kong, Singapore, Bahrain & more' },
+  { value: 'tax_optimization', label: 'Tax Optimization / Relocation', desc: 'Legal tax planning and genuine physical relocation' },
+  { value: 'banking_access', label: 'Open a Bank Account', desc: 'Applications for corporate and multi-currency accounts. The bank decides' },
+  { value: 'bookkeeping', label: 'Bookkeeping & Tax Accounting', desc: 'I already have a company and need ongoing compliance support' },
+  { value: 'privacy', label: 'Asset Protection & Privacy', desc: 'Holding structures and nominee directors. Banks and authorities still see you as the owner' },
+  { value: 'exploring', label: 'Just Exploring Options', desc: 'Evaluating the best jurisdiction for my business model' },
 ];
 
-const BUDGET_BANDS = [
-  { value: 'under_50k', label: 'Under $50k / yr' },
-  { value: '50k_150k', label: '$50k – $150k / yr' },
-  { value: '150k_500k', label: '$150k – $500k / yr' },
-  { value: 'over_500k', label: '$500k+ / yr' },
-];
-
-const TIMELINES = [
-  { value: 'asap', label: 'Immediately (ASAP)' },
-  { value: '1_3_months', label: 'Within 1 – 3 months' },
-  { value: '3_6_months', label: 'In 3 – 6 months' },
-  { value: 'exploring', label: 'Just researching for now' },
-];
+const TITLES = ['Create your account', 'Your company goals', 'Password and contact'];
+const LABEL = 'mb-2 block text-sm font-semibold text-[var(--text)]';
 
 function OnboardingWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = safeRedirectPath(searchParams?.get('redirect'));
 
-  // Step indicator (1 to 3)
-  const [step, setStep] = useState(1);
-  const totalSteps = 3;
-
-  // Step 1: Personal Profile
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [countryOfResidence, setCountryOfResidence] = useState('United Arab Emirates');
-
-  // Step 2: Objectives & Scale
-  const [goal, setGoal] = useState('company_registration');
-  const [budgetBand, setBudgetBand] = useState('50k_150k');
-  const [timeline, setTimeline] = useState('asap');
-  const [wantsRelocation, setWantsRelocation] = useState(false);
-
-  // Step 3: Security & Contact
+  const [draft, setDraft] = useState<OnboardingDraft>(EMPTY_DRAFT);
+  const [restored, setRestored] = useState(false);
+  // Passwords stay in memory only: they are never part of the saved draft.
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [phone, setPhone] = useState('');
-
-  // Status & Errors
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const nextStep = () => {
-    setError('');
-    if (step === 1) {
-      if (!fullName.trim()) {
-        setError('Please enter your full legal name.');
-        return;
-      }
-      if (!email.trim() || !email.includes('@')) {
-        setError('Please provide a valid email address.');
-        return;
-      }
+  const { step } = draft;
+  const set = (patch: Partial<OnboardingDraft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  useEffect(() => {
+    try {
+      setDraft(readDraft(localStorage.getItem(DRAFT_KEY)));
+    } catch {
+      // storage blocked: the wizard works, it just does not remember
     }
-    setStep((prev) => Math.min(totalSteps, prev + 1));
+    setRestored(true);
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, writeDraft(draft));
+    } catch {
+      // as above
+    }
+  }, [draft, restored]);
+
+  const startOver = () => {
+    setError('');
+    setPassword('');
+    setConfirmPassword('');
+    setDraft(EMPTY_DRAFT);
   };
 
-  const prevStep = () => {
+  const goTo = (next: number) => {
     setError('');
-    setStep((prev) => Math.max(1, prev - 1));
+    set({ step: next });
   };
 
-  const handleFinalSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      return;
+    if (step < TOTAL_STEPS) {
+      const invalid = step === 1 ? profileError(draft) : null;
+      return invalid ? setError(invalid) : goTo(step + 1);
     }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match. Please check and try again.');
-      return;
-    }
+    if (password.length < 6) return setError('Password must be at least 6 characters long.');
+    if (password !== confirmPassword) return setError('Passwords do not match. Please check and try again.');
 
     setLoading(true);
-
     try {
       const res = await fetch('/api/onboarding/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName,
-          email,
-          countryOfResidence,
-          goal,
-          budgetBand,
-          timeline,
-          wantsRelocation,
-          password,
-          phone: phone.trim() || undefined,
-        }),
+        body: JSON.stringify({ ...draft, step: undefined, password, phone: draft.phone.trim() || undefined }),
       });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        router.push(redirectTo || '/dashboard');
-      } else {
-        setError(data.error || 'Registration failed. Please try again.');
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        try {
+          localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // nothing was saved
+        }
+        return router.push(redirectTo || '/dashboard');
       }
+      setError(data?.error || 'Registration failed. Please try again.');
     } catch {
       setError('An error occurred during registration. Please try again.');
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   return (
-    <main id="main-content" className="min-h-[100dvh] bg-[#FFFFFF] flex flex-col justify-between p-4 sm:p-6 select-none font-sans">
-      <div className="max-w-xl w-full mx-auto my-auto py-6">
-        {/* Header Branding */}
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[#F26522] block mb-1">
-              GCC Startup Guided Intake
-            </span>
-            <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
-              {step === 1 && 'Create Your Member Account'}
-              {step === 2 && 'Your Incorporation Goals'}
-              {step === 3 && 'Account Security & Setup'}
-            </h1>
-          </div>
-          <span className="text-xs font-bold px-3 py-1 bg-[#FEF1E9] text-[#F26522] rounded-full border border-[#FDE4D3]">
-            Step {step} of {totalSteps}
-          </span>
+    <main id="main-content" className="min-h-[100dvh] bg-[var(--bg)] flex flex-col p-4 sm:p-6">
+      <div className="max-w-xl w-full mx-auto my-auto py-4">
+        <p className="m-0 text-sm font-bold text-[var(--orange-text)]">
+          Step {step} of {TOTAL_STEPS}
+        </p>
+        <h1 className="mt-1 mb-3 text-2xl font-bold">{TITLES[step - 1]}</h1>
+        <div className="w-full bg-[var(--border)] h-1.5 rounded-full overflow-hidden mb-6" aria-hidden="true">
+          <div className="bg-[var(--orange)] h-full transition-all duration-300" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
         </div>
 
-        {/* Step Progress Bar */}
-        <div className="w-full bg-[#E2E8F0] h-1.5 rounded-full overflow-hidden mb-6">
-          <div
-            className="bg-[#F26522] h-full transition-all duration-300 ease-out"
-            style={{ width: `${(step / totalSteps) * 100}%` }}
-          />
-        </div>
-
-        {/* Card Container */}
-        <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-[0_10px_25px_-5px_rgba(10,20,47,0.06)]">
+        <form onSubmit={submit} noValidate className="space-y-4">
           {error && (
-            <div className="mb-5 p-3.5 bg-[#FEE2E2] text-[#DC2626] border border-[#FECACA] rounded-xl text-xs font-semibold flex items-center gap-2">
-              <span>⚠️</span>
-              <span>{error}</span>
-            </div>
+            <p role="alert" className="m-0 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-lt)] p-3 text-sm font-semibold text-[var(--text)]">
+              {error}
+            </p>
           )}
 
-          {/* STEP 1: Profile */}
           {step === 1 && (
-            <div className="space-y-4">
-              <p className="text-xs text-[#64748B] mb-2 leading-relaxed">
-                Let&apos;s start with your primary legal contact details. All official documents, milestone tracking, and statutory notices will use this profile.
-              </p>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  Full Legal Name (as in passport)
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Tariq Al-Mansoor"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
-                    required
-                  />
-                </div>
+            <>
+              <p className="m-0 text-sm text-[var(--text-secondary)]">We use these details for your documents, progress updates and notices.</p>
+              <div className="field">
+                <label htmlFor="ob-name">Full legal name, as on your passport</label>
+                <input id="ob-name" type="text" autoComplete="name" value={draft.fullName} onChange={(e) => set({ fullName: e.target.value })} required />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <EnvelopeSimple className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="tariq@example.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
-                    required
-                  />
-                </div>
+              <div className="field">
+                <label htmlFor="ob-email">Email address</label>
+                <input id="ob-email" type="email" autoComplete="email" value={draft.email} onChange={(e) => set({ email: e.target.value })} required />
               </div>
-
-              <div>
-                <label htmlFor="countryOfResidence" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  Current Country of Tax Residence
-                </label>
-                <CountrySelect
-                  id="countryOfResidence"
-                  value={countryOfResidence}
-                  onChange={(val) => setCountryOfResidence(val)}
-                />
+              <div className="field">
+                <label htmlFor="ob-country">Country of tax residence</label>
+                <CountrySelect id="ob-country" value={draft.countryOfResidence} onChange={(val) => set({ countryOfResidence: val })} />
               </div>
-            </div>
+            </>
           )}
 
-          {/* STEP 2: Objectives & Strategy */}
           {step === 2 && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-2">
-                  What is your primary formation objective?
-                </label>
-                <div className="grid grid-cols-1 gap-2.5">
-                  {OBJECTIVES.map((item) => {
-                    const Icon = item.icon;
-                    const isSelected = goal === item.value;
-                    return (
-                      <div
-                        key={item.value}
-                        onClick={() => setGoal(item.value)}
-                        className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all flex items-start gap-3.5 ${
-                          isSelected
-                            ? 'border-[#F26522] bg-[#FEF1E9]/40 ring-1 ring-[#F26522]'
-                            : 'border-[#E2E8F0] hover:border-[#CBD5E1] bg-white'
-                        }`}
-                      >
-                        <div
-                          className={`p-2 rounded-lg flex-shrink-0 ${
-                            isSelected ? 'bg-[#F26522] text-white' : 'bg-[#F8FAFC] text-[#0A142F]'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-[#0F172A]">{item.label}</p>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">{item.desc}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+            <>
+              <fieldset className="m-0 border-0 p-0">
+                <legend className={LABEL}>What is your main goal?</legend>
+                <div className="grid gap-2">
+                  {OBJECTIVES.map((item) => (
+                    <label
+                      key={item.value}
+                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                        draft.goal === item.value ? 'border-[var(--blue)] bg-[var(--blue-lt)]' : 'border-[var(--border)]'
+                      }`}
+                    >
+                      <input type="radio" name="goal" value={item.value} checked={draft.goal === item.value} onChange={() => set({ goal: item.value })} className="mt-1 size-4 shrink-0" />
+                      <span>
+                        <span className="block text-sm font-bold">{item.label}</span>
+                        <span className="block text-sm text-[var(--text-secondary)]">{item.desc}</span>
+                      </span>
+                    </label>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                    Estimated Annual Revenue
-                  </label>
-                  <select
-                    value={budgetBand}
-                    onChange={(e) => setBudgetBand(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs font-medium border border-[#E2E8F0] rounded-xl bg-white focus:outline-none focus:border-[#F26522] text-[#0F172A]"
-                  >
+              <div className="grid gap-x-3 sm:grid-cols-2">
+                <div className="field">
+                  <label htmlFor="ob-revenue">Estimated annual revenue</label>
+                  <select id="ob-revenue" value={draft.budgetBand} onChange={(e) => set({ budgetBand: e.target.value })}>
                     {BUDGET_BANDS.map((b) => (
-                      <option key={b.value} value={b.value}>
-                        {b.label}
-                      </option>
+                      <option key={b.value} value={b.value}>{b.label}</option>
                     ))}
                   </select>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                    Target Timeline
-                  </label>
-                  <select
-                    value={timeline}
-                    onChange={(e) => setTimeline(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs font-medium border border-[#E2E8F0] rounded-xl bg-white focus:outline-none focus:border-[#F26522] text-[#0F172A]"
-                  >
+                <div className="field">
+                  <label htmlFor="ob-timeline">When do you want to start?</label>
+                  <select id="ob-timeline" value={draft.timeline} onChange={(e) => set({ timeline: e.target.value })}>
                     {TIMELINES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
+                      <option key={t.value} value={t.value}>{t.label}</option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="pt-2">
-                <label className="flex items-center gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={wantsRelocation}
-                    onChange={(e) => setWantsRelocation(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#F26522] border-[#E2E8F0] focus:ring-[#F26522]"
-                  />
-                  <span className="text-xs text-[#0F172A] font-medium">
-                    I am interested in physical GCC residency visas &amp; tax relocation
-                  </span>
-                </label>
-              </div>
-            </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+                <input type="checkbox" checked={draft.wantsRelocation} onChange={(e) => set({ wantsRelocation: e.target.checked })} className="size-5 shrink-0" />
+                I am interested in physical GCC residency visas and tax relocation
+              </label>
+            </>
           )}
 
-          {/* STEP 3: Security & Contact */}
           {step === 3 && (
-            <div className="space-y-4">
-              <p className="text-xs text-[#64748B] mb-2 leading-relaxed">
-                Secure your member portal account with a password and optional WhatsApp number for instant document status notifications.
-              </p>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  Create Password (min. 6 characters)
-                </label>
-                <div className="relative">
-                  <LockKey className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
-                    disabled={loading}
-                    required
-                  />
-                </div>
+            <>
+              <p className="m-0 text-sm text-[var(--text-secondary)]">Set a password. A WhatsApp number is optional and used for updates about your documents.</p>
+              <div className="field">
+                <label htmlFor="ob-password">Password (at least 6 characters)</label>
+                <input id="ob-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} required />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <LockKey className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E2E8F0] rounded-xl focus:outline-none focus:border-[#F26522] focus:ring-2 focus:ring-[#F26522]/10 transition-all text-[#0F172A]"
-                    disabled={loading}
-                    required
-                  />
-                </div>
+              <div className="field">
+                <label htmlFor="ob-confirm">Confirm password</label>
+                <input id="ob-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} required />
               </div>
-
               <div>
-                <label htmlFor="whatsappPhone" className="block text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-1.5">
-                  WhatsApp Phone Number (Optional)
-                </label>
-                <PhoneInputWithCountry
-                  id="whatsappPhone"
-                  value={phone}
-                  onChange={(val) => setPhone(val)}
-                  placeholder="50 123 4567"
-                  disabled={loading}
-                />
+                <label htmlFor="ob-whatsapp" className={LABEL}>WhatsApp number (optional)</label>
+                <PhoneInputWithCountry id="ob-whatsapp" value={draft.phone} onChange={(val) => set({ phone: val })} disabled={loading} />
               </div>
-            </div>
+            </>
           )}
 
-          {/* Navigation Controls */}
-          <div className="mt-8 pt-5 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
             {step > 1 ? (
-              <button
-                type="button"
-                onClick={prevStep}
-                disabled={loading}
-                className="px-5 py-2.5 text-xs font-bold text-[#0F172A] hover:bg-[#F8FAFC] border border-[#E2E8F0] rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Back
+              <button type="button" className="btn btn-outline" onClick={() => goTo(step - 1)} disabled={loading}>
+                <ArrowLeft aria-hidden="true" /> Back
               </button>
             ) : (
-              <Link
-                href="/auth"
-                className="text-xs text-[#64748B] hover:text-[#0F172A] transition-colors font-semibold"
-              >
-                Already registered? <span className="text-[#F26522] underline font-bold">Sign In</span>
+              <Link href="/auth" className="inline-flex min-h-11 items-center text-sm font-semibold underline">
+                Already registered? Sign in
               </Link>
             )}
-
-            {step < totalSteps ? (
-              <button
-                type="button"
-                onClick={nextStep}
-                className="ml-auto px-6 py-2.5 bg-[#F26522] hover:bg-[#0A142F] text-white text-xs font-bold rounded-full transition-all duration-300 flex items-center gap-1.5 shadow-[0_4px_14px_rgba(242,101,34,0.25)] cursor-pointer"
-              >
-                Continue
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleFinalSubmit()}
-                disabled={loading || !password || password.length < 6}
-                className="ml-auto px-6 py-2.5 bg-[#F26522] hover:bg-[#0A142F] disabled:opacity-50 text-white text-xs font-bold rounded-full transition-all duration-300 flex items-center gap-1.5 shadow-[0_4px_14px_rgba(242,101,34,0.25)] cursor-pointer"
-              >
-                {loading ? (
-                  <>
-                    <CircleNotch className="w-3.5 h-3.5 animate-spin" />
-                    Completing Registration...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    Complete Registration
-                  </>
-                )}
-              </button>
-            )}
+            <button type="submit" className="btn btn-primary ml-auto" disabled={loading}>
+              {step < TOTAL_STEPS ? (
+                <>Continue <ArrowRight aria-hidden="true" /></>
+              ) : loading ? (
+                <><CircleNotch aria-hidden="true" className="animate-spin" /> Creating account…</>
+              ) : (
+                'Create account'
+              )}
+            </button>
           </div>
-        </div>
+        </form>
 
-        {/* Footer Support */}
-        <p className="text-center text-[11px] text-[#94A3B8] mt-5">
+        {draft.fullName && (
+          <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-3 text-sm text-[var(--text-tertiary)]">
+            Your answers are saved on this device, without your password.
+            <button type="button" className="min-h-11 cursor-pointer underline" onClick={startOver} disabled={loading}>
+              Start over
+            </button>
+          </p>
+        )}
+
+        <p className="mt-4 mb-0 text-center text-xs text-[var(--text-tertiary)]">
           Encrypted &bull; UAE Federal Decree-Law No. 45/2021 on Personal Data Protection.
         </p>
       </div>
