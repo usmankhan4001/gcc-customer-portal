@@ -113,7 +113,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           .from(documents)
           .where(and(eq(documents.user_id, session.userId), eq(documents.status, 'active')))
           .orderBy(desc(documents.created_at))
-      ).filter((d) => documentInScope(d, activeCompany?.id, mine.length))
+      ).filter((d) => documentInScope(d, activeCompany?.id, companyIds))
     : [];
   const recentDocuments = scopedDocuments.slice(0, 5);
 

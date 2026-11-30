@@ -12,9 +12,16 @@ export function pickCompany<T extends { id: string }>(companies: T[], ...wanted:
   return companies[0];
 }
 
-/** A file with no company is shown with the only company there is; with two or more it belongs to none of them. */
-export function documentInScope(doc: { company_id: string | null }, selectedId: string | undefined, companyCount: number): boolean {
-  return doc.company_id ? doc.company_id === selectedId : companyCount <= 1;
+type Doc = { company_id: string | null };
+
+/** No company, or an unpaid draft: the file belongs to none of the client's companies. */
+export function isUnlinked(doc: Doc, companyIds: string[]): boolean {
+  return !doc.company_id || !companyIds.includes(doc.company_id);
+}
+
+/** An unlinked file is shown with the only company there is; with two or more it belongs to none of them. */
+export function documentInScope(doc: Doc, selectedId: string | undefined, companyIds: string[]): boolean {
+  return isUnlinked(doc, companyIds) ? companyIds.length <= 1 : doc.company_id === selectedId;
 }
 
 /** Orders of the selected company, plus unpaid drafts (their company is not one of the client's companies yet). */

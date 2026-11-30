@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateToken } from '@/lib/auth';
 import { catalogHeadline, formatTimelineNote } from '@/lib/catalog/quote';
 import { parseCompanyImport } from '@/lib/companies/import';
-import { documentInScope, notificationInScope, orderInScope, pickCompany } from '@/lib/companies/scope';
+import { documentInScope, isUnlinked, notificationInScope, orderInScope, pickCompany } from '@/lib/companies/scope';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '@/lib/onboarding/wizard';
 
 // Chainable drizzle-style stub: every builder method returns the chain, awaiting it yields the next `queue` entry.
@@ -121,10 +121,15 @@ describe('company scoping', () => {
     expect(pickCompany([], 'x')).toBeUndefined();
   });
   it('keeps documents, orders and messages to the selected company', () => {
-    expect(documentInScope({ company_id: 'new' }, 'new', 2)).toBe(true);
-    expect(documentInScope({ company_id: 'old' }, 'new', 2)).toBe(false);
-    expect(documentInScope({ company_id: null }, 'new', 2)).toBe(false);
-    expect(documentInScope({ company_id: null }, 'new', 1)).toBe(true);
+    const two = ['new', 'old'];
+    expect(documentInScope({ company_id: 'new' }, 'new', two)).toBe(true);
+    expect(documentInScope({ company_id: 'old' }, 'new', two)).toBe(false);
+    expect(documentInScope({ company_id: null }, 'new', two)).toBe(false);
+    expect(documentInScope({ company_id: null }, 'new', ['new'])).toBe(true);
+    // A file uploaded against an unpaid draft must not disappear.
+    expect(documentInScope({ company_id: 'draft' }, 'new', ['new'])).toBe(true);
+    expect(documentInScope({ company_id: 'draft' }, undefined, [])).toBe(true);
+    expect(isUnlinked({ company_id: 'draft' }, two)).toBe(true);
     expect(orderInScope({ company_id: 'old' }, 'new', ['new', 'old'])).toBe(false);
     expect(orderInScope({ company_id: 'draft' }, 'new', ['new', 'old'])).toBe(true);
     expect(notificationInScope({ link_url: '/dashboard?company=old' }, 'new', ['new', 'old'])).toBe(false);
